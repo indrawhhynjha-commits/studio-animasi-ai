@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17132b">
+<title>Studio Animasi AI</title>
+<style>
+:root{--bg:#f4f2fb;--card:#fff;--ink:#211b39;--muted:#706985;--line:#e5e0f0;--accent:#6848f5;--accent2:#8d76ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:980px;margin:auto;padding:24px 16px 56px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:20px}.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#7655ff,#28166e);display:grid;place-items:center;color:white;font-size:24px}
+h1{font-size:25px;line-height:1.15;margin:0}.sub{margin:4px 0 0;color:var(--muted);font-size:13px}
+.layout{display:grid;grid-template-columns: minmax(0,1fr) minmax(280px,.9fr);gap:16px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:17px;margin-bottom:15px;box-shadow:0 5px 20px #2a1b5010}
+h2{font-size:16px;margin:0 0 12px}.field{display:block;margin:12px 0 0;color:var(--muted);font-size:13px;font-weight:600}
+textarea,select,input[type=text]{display:block;width:100%;margin-top:5px;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fbfaff;color:var(--ink);font:inherit}
+textarea{min-height:82px;resize:vertical}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;border-radius:11px;padding:12px 14px;background:var(--accent);color:white;font:600 14px system-ui;cursor:pointer}
+button.secondary{background:#f0edff;color:#4932bb;border:1px solid #e1d9ff}
+button.ghost{background:white;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:not-allowed}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.actions button{flex:1;min-width:110px}
+canvas{width:100%;height:auto;display:block;background:#100d1c;border-radius:13px;aspect-ratio:9/16;object-fit:contain}
+.previewtools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+#status{min-height:22px;color:var(--muted);font-size:13px;margin:10px 0 0}
+.scene{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);padding:10px;border-radius:11px;margin-top:8px}
+.scene b{display:block;font-size:12px;color:var(--accent);margin-bottom:3px}.scene textarea{min-height:58px;margin:0;font-size:13px}
+.small{font-size:12px;color:var(--muted)}.pill{display:inline-block;border-radius:99px;padding:4px 9px;background:#f0edff;color:#5039c5;font-size:11px;font-weight:700}
+.notice{padding:11px;border-radius:10px;background:#f7f4ff;color:#554b75;font-size:12px;margin-top:12px}
+#downloadLink{display:none;margin-top:10px;color:#5039c5;font-weight:700}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:14px}
+@media(max-width:720px){.layout{grid-template-columns:1fr}main{padding:18px 13px 40px}.previewcard{order:-1}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="logo">✦</div><div><h1>Studio Animasi AI</h1><p class="sub">Ubah ide menjadi video pendek dengan naskah, animasi, dan narasi.</p></div></header>
+<div class="layout">
+<div>
+<section class="card">
+<h2>✍️ Buat video baru</h2>
+<label class="field">Topik atau ide video<textarea id="idea" placeholder="Contoh: 5 fakta unik tentang Jepang"></textarea></label>
+<div class="two">
+<label class="field">Gaya<select id="style"><option value="facts">Fakta seru</option><option value="motivation">Motivasi</option><option value="tips">Tips cepat</option><option value="story">Cerita lucu</option></select></label>
+<label class="field">Durasi<select id="duration"><option value="15">15 detik</option><option value="30" selected>30 detik</option><option value="45">45 detik</option><option value="60">60 detik</option></select></label>
+</div>
+<label class="field">Bentuk layar<select id="ratio"><option value="v">Vertikal 9:16 — Shorts</option><option value="h">Lebar 16:9 — YouTube</option><option value="s">Kotak 1:1 — Feed</option></select></label>
+<div class="actions"><button id="generate">Buat naskah & animasi</button></div>
+<p id="status" role="status">Isi topik, lalu tekan tombol untuk membuat storyboard awal.</p>
+<div class="notice">Mode gratis: naskah awal dibuat dengan template lokal di perangkat, tanpa API key. Ini belum menggunakan model AI eksternal atau menghasilkan video sinematik.</div>
+</section>
+<section class="card">
+<h2>🎬 Storyboard</h2><p class="small">Edit teks setiap adegan sebelum memutar atau merekam video.</p>
+<div id="storyboard"><p class="small">Storyboard akan muncul setelah kamu membuat naskah.</p></div>
+</section>
+</div>
+<div>
+<section class="card previewcard">
+<h2>Pratinjau video</h2>
+<canvas id="screen" width="720" height="1280"></canvas>
+<div class="previewtools"><button class="secondary" id="play">▶ Putar pratinjau</button><button class="ghost" id="stop">■ Berhenti</button></div>
+<div class="two">
+<label class="field">Suara narator<select id="voice"><option value="female">Suara default</option><option value="male">Suara alternatif</option></select></label>
+<label class="field">Musik latar<select id="music"><option value="on">Aktif</option><option value="off">Mati</option></select></label>
+</div>
+<div class="actions"><button id="speak" class="secondary">🔊 Dengarkan narasi</button><button id="record">● Rekam video</button></div>
+<video id="result" controls playsinline style="display:none;width:100%;margin-top:12px;border-radius:12px;background:#000"></video>
+<div class="actions" id="downloadActions" style="display:none">
+<button id="downloadVideo">⬇ Download Video</button>
+<button id="shareVideo" class="secondary">Bagikan / Simpan di iPhone</button>
+</div>
+<a id="downloadLink" download="studio-animasi.webm" style="display:none">Unduh file video</a>
+<p id="downloadHelp" class="small" style="display:none">Jika tombol unduh tidak langsung menyimpan di iPhone, pilih Bagikan lalu Simpan ke File atau Simpan Video jika tersedia.</p>
+</section>
+<section class="card">
+<h2>📌 Tahap berikutnya</h2>
+<div class="small">Versi awal ini menyediakan storyboard, animasi teks/emoji, pratinjau suara dari browser, musik sederhana, dan rekaman video. Generator gambar/video AI, suara narator yang menyatu ke file video, serta unggah otomatis YouTube membutuhkan integrasi layanan tambahan.</div>
+</section>
+</div>
+</div>
+<footer>Studio Animasi AI · Versi awal gratis · Simpan file ini sebagai cadangan proyek</footer>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), canvas=$('screen'),ctx=canvas.getContext('2d');
+const palettes=[['#6547ef','#171044'],['#e34c86','#4a123b'],['#079d91','#073c50'],['#ed8b35','#56200f'],['#3478ef','#111f55'],['#8c4be8','#2b1057']];
+let scenes=[],duration=30,ratio='v',playing=false,raf=0,started=0,blob=null,videoUrl=null,audioCtx=null,musicNodes=[];
+function setStatus(s){$('status').textContent=s}
+
+async function downloadVideo(filename){
+ if(!blob){setStatus('Belum ada video. Rekam video terlebih dahulu.');return}
+ const file=new File([blob],filename,{type:blob.type||'video/webm'});
+ try{
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:'Video Studio Animasi AI'});
+   setStatus('Menu berbagi dibuka. Pilih Simpan Video atau Simpan ke File.');
+   return;
+  }
+ }catch(e){if(e.name==='AbortError'){setStatus('Berbagi dibatalkan.');return}}
+ const a=document.createElement('a');a.href=videoUrl;a.download=filename;a.rel='noopener';
+ document.body.appendChild(a);a.click();a.remove();
+ setStatus('Permintaan unduh dikirim. Jika tidak tersimpan otomatis di iPhone, gunakan tombol Bagikan / Simpan di iPhone.');
+}
+async function shareVideo(filename){
+ if(!blob){setStatus('Belum ada video untuk dibagikan.');return}
+ const file=new File([blob],filename,{type:blob.type||'video/webm'});
+ if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+  try{await navigator.share({files:[file],title:'Video Studio Animasi AI'});setStatus('Pilih Simpan Video atau Simpan ke File pada menu berbagi.')}
+  catch(e){setStatus(e.name==='AbortError'?'Berbagi dibatalkan.':'Tidak dapat membuka menu berbagi: '+e.message)}
+ }else{
+  const a=document.createElement('a');a.href=videoUrl;a.target='_blank';a.rel='noopener';a.click();
+  setStatus('Video dibuka di tab baru. Gunakan menu Bagikan browser untuk menyimpan.');
+ }
+}
+\nfunction sizeCanvas(){ratio=$('ratio').value;let w=ratio==='h'?1280:720,h=ratio==='h'?720:ratio==='s'?720:1280;if(ratio==='s')w=720;canvas.width=w;canvas.height=h;draw(0)}
+function splitTopic(topic){let clean=topic.replace(/[.!?]+$/,'').trim();let lower=clean.toLowerCase();
+ if(lower.includes('jepang'))return ['Jepang memiliki mesin penjual otomatis hampir di setiap sudut kota','Kereta cepat Shinkansen terkenal sangat tepat waktu','Di Jepang, ada pulau yang dihuni banyak kucing','Budaya membungkuk digunakan sebagai bentuk salam dan hormat','Fakta mana yang paling mengejutkanmu?'];
+ if(lower.includes('luar angkasa')||lower.includes('planet'))return ['Luar angkasa menyimpan banyak hal yang sulit dibayangkan','Satu hari di Venus lebih panjang daripada satu tahunnya','Jejak kaki di Bulan bisa bertahan sangat lama','Matahari menampung sebagian besar massa tata surya','Fakta luar angkasa apa yang ingin kamu tahu berikutnya?'];
+ if(lower.includes('indonesia'))return ['Indonesia adalah negara kepulauan yang sangat luas','Negeri ini memiliki ratusan kelompok bahasa daerah','Komodo hidup alami di beberapa pulau di Indonesia','Indonesia berada di kawasan Cincin Api Pasifik','Bangga dengan fakta Indonesia yang mana?'];
+ if($('style').value==='motivation')return ['Perjalanan besar selalu dimulai dari satu langkah kecil','Jangan menunggu sempurna untuk mulai mencoba','Kesalahan adalah kesempatan untuk belajar','Konsisten sedikit demi sedikit lebih baik daripada berhenti','Mulai satu langkahmu hari ini'];
+ if($('style').value==='tips')return ['Ingin mencoba sesuatu yang lebih mudah?','Mulailah dengan tujuan kecil dan jelas','Pisahkan pekerjaan besar menjadi beberapa langkah','Berikan jeda agar pikiran tetap segar','Simpan tips ini dan coba hari ini'];
+ if($('style').value==='story')return ['Ada satu ide sederhana yang berubah jadi kejadian lucu','Awalnya semua terlihat berjalan lancar','Tiba-tiba muncul masalah yang tidak diduga','Untungnya, semuanya berakhir dengan tawa','Pernah mengalami hal seperti ini?'];
+ return ['Pernahkah kamu memikirkan '+clean+'?','Ada hal menarik yang sering luput dari perhatian kita','Coba lihat dari sudut pandang yang berbeda','Hal kecil ini bisa membuat kita lebih penasaran','Bagikan fakta menarik lainnya di komentar'];
+}
+function generate(){let topic=$('idea').value.trim();if(!topic){setStatus('Isi topik video terlebih dahulu.');$('idea').focus();return}
+ duration=+$('duration').value;let texts=splitTopic(topic);let count=Math.max(3,Math.min(6,Math.round(duration/6)));scenes=Array.from({length:count},(_,i)=>({text:texts[i%texts.length],emoji:['✨','🌏','💡','🚀','🎯','⭐'][i%6],colors:palettes[i%palettes.length]}));renderStoryboard();sizeCanvas();setStatus('Storyboard berhasil dibuat. Periksa dan edit teks adegan jika diperlukan.')}
+function renderStoryboard(){let host=$('storyboard');host.replaceChildren();scenes.forEach((s,i)=>{let wrap=document.createElement('div');wrap.className='scene';let content=document.createElement('div');content.style.flex='1';let label=document.createElement('b');label.textContent='ADEGAN '+(i+1);let ta=document.createElement('textarea');ta.value=s.text;ta.setAttribute('aria-label','Teks adegan '+(i+1));ta.addEventListener('input',()=>{scenes[i].text=ta.value;draw(0)});content.append(label,ta);let emoji=document.createElement('span');emoji.textContent=s.emoji;emoji.style.fontSize='24px';wrap.append(emoji,content);host.append(wrap)})}
+function draw(t){if(!scenes.length){ctx.fillStyle='#17132b';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 42px system-ui';ctx.fillText('Studio Animasi AI',canvas.width/2,canvas.height/2-25);ctx.font='26px system-ui';ctx.fillText('Masukkan topik untuk memulai',canvas.width/2,canvas.height/2+30);return}
+ let idx=Math.min(scenes.length-1,Math.floor(t/(duration/scenes.length))),scene=scenes[idx],local=(t%(duration/scenes.length))/(duration/scenes.length),w=canvas.width,h=canvas.height;
+ let g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,scene.colors[0]);g.addColorStop(1,scene.colors[1]);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ for(let k=0;k<12;k++){let x=(w*(.1+k*.19)+Math.sin(t*.5+k)*35)%(w+40),y=(h*(.1+k*.13)+t*18*(k%2?1:-1)+h*2)%(h);ctx.beginPath();ctx.arc(x,y,Math.min(w,h)*(.025+(k%3)*.012),0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,.09)';ctx.fill()}
+ ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.95)';ctx.font=`${Math.min(w,h)*.22}px system-ui`;ctx.fillText(scene.emoji,w/2,h*(ratio==='h'?.31:.32));
+ ctx.font=`800 ${Math.min(w,h)*(ratio==='h'?.055:.064)}px system-ui`;ctx.textBaseline='middle';ctx.lineWidth=5;ctx.strokeStyle='rgba(0,0,0,.35)';
+ let words=scene.text.split(/\s+/),lines=[],line='';let max=w*.82;for(let word of words){let test=line?line+' '+word:word;if(ctx.measureText(test).width>max&&line){lines.push(line);line=word}else line=test}if(line)lines.push(line);
+ let lineH=Math.min(w,h)*.085,y=h*(ratio==='h'?.65:.59)-(lines.length-1)*lineH/2;lines.forEach((ln,i)=>{ctx.strokeText(ln,w/2,y+i*lineH);ctx.fillText(ln,w/2,y+i*lineH)});
+ ctx.textBaseline='alphabetic';ctx.font=`600 ${Math.min(w,h)*.025}px system-ui`;ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillText('STUDIO ANIMASI AI',w/2,h*.92);
+ ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(0,h-7,w,7);ctx.fillStyle='#fff';ctx.fillRect(0,h-7,w*Math.min(1,t/duration),7);
+}
+function stop(){playing=false;cancelAnimationFrame(raf);if(audioCtx){musicNodes.forEach(n=>{try{n.stop()}catch(e){}});musicNodes=[]}draw(0)}
+function animate(){if(!playing)return;let t=(performance.now()-started)/1000;if(t>=duration){playing=false;draw(duration-.01);return}draw(t);raf=requestAnimationFrame(animate)}
+function play(){if(!scenes.length)generate();stop();playing=true;started=performance.now();animate()}
+function narrationText(){return scenes.map(s=>s.text).join('. ')}
+function speak(){if(!scenes.length)generate();if(!('speechSynthesis'in window)){setStatus('Fitur suara tidak tersedia di browser ini.');return}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(narrationText());u.lang='id-ID';u.rate=0.95;let voices=speechSynthesis.getVoices();let idVoice=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith('id'));if(idVoice)u.voice=idVoice;speechSynthesis.speak(u);setStatus('Narasi sedang diputar melalui suara perangkat.')}
+async function startMusic(){if($('music').value==='off')return null;audioCtx=new(window.AudioContext||window.webkitAudioContext)();await audioCtx.resume();let dest=audioCtx.createMediaStreamDestination();let master=audioCtx.createGain();master.gain.value=.045;master.connect(dest);[130.81,164.81,196].forEach((freq,i)=>{let osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='sine';osc.frequency.value=freq;gain.gain.value=i===0?.6:.25;osc.connect(gain);gain.connect(master);osc.start();musicNodes.push(osc)});return dest.stream}
+async function record(){if(!scenes.length)generate();if(!window.MediaRecorder||!canvas.captureStream){setStatus('Perekaman tidak didukung browser ini. Coba Safari terbaru.');return}
+ $('record').disabled=true;$('play').disabled=true;setStatus('Menyiapkan rekaman. Biarkan halaman tetap terbuka.');
+ try{let videoStream=canvas.captureStream(30),musicStream=await startMusic(),tracks=[...videoStream.getVideoTracks(),...(musicStream?musicStream.getAudioTracks():[])],stream=new MediaStream(tracks);
+ let mime=['video/mp4;codecs=avc1','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';let recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:4500000}:{}),chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};let finished=new Promise(resolve=>recorder.onstop=resolve);recorder.start(500);playing=true;started=performance.now();await new Promise(resolve=>{function tick(){let t=(performance.now()-started)/1000;if(t>=duration){draw(duration-.01);resolve();return}draw(t);requestAnimationFrame(tick)}tick()});recorder.stop();await finished;stop();blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=URL.createObjectURL(blob);$('result').src=videoUrl;$('result').style.display='block';
+ let ext=blob.type.includes('mp4')?'mp4':'webm',filename='studio-animasi.'+ext;
+ $('downloadLink').href=videoUrl;$('downloadLink').download=filename;$('downloadActions').style.display='flex';$('downloadHelp').style.display='block';
+ $('downloadVideo').onclick=()=>downloadVideo(filename);
+ $('shareVideo').onclick=()=>shareVideo(filename);
+ setStatus('Rekaman selesai. Tekan Download Video atau Bagikan / Simpan di iPhone.');}
+ catch(e){setStatus('Rekaman gagal: '+e.message)}finally{$('record').disabled=false;$('play').disabled=false;if(audioCtx){await audioCtx.close();audioCtx=null}musicNodes=[]}}
+$('generate').addEventListener('click',generate);$('ratio').addEventListener('change',sizeCanvas);$('play').addEventListener('click',play);$('stop').addEventListener('click',stop);$('speak').addEventListener('click',speak);$('record').addEventListener('click',record);sizeCanvas();
+})();
+</script>
+</body></html>
