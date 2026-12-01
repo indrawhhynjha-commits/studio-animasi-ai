@@ -1,5 +1,7 @@
-const GEMINI_MODEL = "gemini-3.8-flash";
-const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const GEMINI_MODELS = [
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite"
+];
 
 function sanitizeText(value, fallback = "") {
   if (typeof value !== "string") return fallback;
@@ -42,6 +44,87 @@ function parseJsonSafely(rawText) {
     }
     return null;
   }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function callGeminiModel(model, apiKey, prompt) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const maxAttempts = 2;
+  let lastError = null;
+  let lastStatus = 502;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
+
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [{ text: prompt }]
+            }
+          ],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.9
+          }
+        })
+      });
+
+      const data = await response.json().catch(() => null);
+
+      if (response.ok) {
+        const output = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        return { ok: true, output, status: 200 };
+      }
+
+      lastStatus = response.status;
+      const errMsg = data?.error?.message || "Gemini gagal membuat naskah.";
+      lastError = new Error(errMsg);
+
+      const isHighDemand =
+        response.status === 429 ||
+        response.status === 503 ||
+        /high demand|overloaded|unavailable|quota/i.test(errMsg);
+
+      if (isHighDemand && attempt < maxAttempts) {
+        await sleep(1200 * attempt);
+        continue;
+      }
+
+      return { ok: false, error: errMsg, status: response.status, isHighDemand };
+    } catch (err) {
+      lastError = err;
+      if (err?.name === "AbortError") {
+        lastStatus = 504;
+        lastError = new Error("Permintaan ke Gemini melewati batas waktu. Coba lagi.");
+      }
+      if (attempt < maxAttempts) {
+        await sleep(1000 * attempt);
+        continue;
+      }
+      return { ok: false, error: lastError.message, status: lastStatus, isHighDemand: true };
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  return {
+    ok: false,
+    error: lastError?.message || "Gemini gagal membuat naskah.",
+    status: lastStatus,
+    isHighDemand: true
+  };
 }
 
 export default async function handler(req, res) {
@@ -105,51 +188,26 @@ Aturan:
 }
 `.trim();
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 25000);
-
-    let response;
-    try {
-      response = await fetch(GEMINI_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [{ text: prompt }]
-            }
-          ],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.9
-          }
-        })
-      });
-    } finally {
-      clearTimeout(timeoutId);
+    let result = null;
+    for (let i = 0; i < GEMINI_MODELS.length; i++) {
+      const modelName = GEMINI_MODELS[i];
+      result = await callGeminiModel(modelName, apiKey, prompt);
+      if (result.ok) break;
     }
 
-    const data = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      console.error("Gemini API error:", response.status, data);
-      return res.status(response.status >= 400 && response.status < 600 ? response.status : 502).json({
-        error: data?.error?.message || "Gemini gagal membuat naskah."
+    if (!result || !result.ok) {
+      return res.status(result?.status >= 400 && result?.status < 600 ? result.status : 502).json({
+        error: result?.error || "Gemini gagal membuat naskah."
       });
     }
 
-    const output = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!output) {
+    if (!result.output) {
       return res.status(502).json({
         error: "Gemini tidak mengembalikan isi naskah."
       });
     }
 
-    const parsed = parseJsonSafely(output);
+    const parsed = parseJsonSafely(result.output);
     const scenes = normalizeScenes(parsed?.scenes);
 
     if (!parsed || scenes.length === 0) {
@@ -168,13 +226,6 @@ Aturan:
       style
     });
   } catch (error) {
-    if (error?.name === "AbortError") {
-      console.error("Gemini API timeout");
-      return res.status(504).json({
-        error: "Permintaan ke Gemini melewati batas waktu. Coba lagi."
-      });
-    }
-
     console.error("Generate error:", error);
     return res.status(500).json({
       error: "Terjadi kesalahan pada server saat membuat naskah."
