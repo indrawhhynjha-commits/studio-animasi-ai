@@ -14,45 +14,43 @@ h1{font-size:27px;margin-bottom:6px}
 .card{background:#1c1c2c;border:1px solid #34344a;border-radius:15px;padding:17px;margin-bottom:16px}
 label{display:block;margin:13px 0 7px;font-size:14px;color:#ddd}
 input,select,textarea{width:100%;padding:13px;border-radius:9px;border:1px solid #44445c;background:#10101b;color:white;font-size:15px}
-input[type="file"]{padding:10px}
 button{padding:13px 16px;border:0;border-radius:9px;background:#7657ed;color:white;font-weight:bold;font-size:14px;cursor:pointer}
 button:disabled{opacity:.5;cursor:not-allowed}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
 .secondary{background:#34344a}
-.tts-btn{background:#0284c7}
 .download-btn{background:#16a34a}
 #status{color:#c8baff;font-size:14px;line-height:1.5;margin-top:12px}
 .scene{background:#292940;padding:13px;border-radius:10px;margin:10px 0}
 .scene textarea{margin-top:8px;min-height:75px}
 canvas{width:100%;background:#080812;border-radius:12px;display:block}
 video{width:100%;margin-top:12px;border-radius:12px;background:#000}
-.audio-preview{width:100%;margin-top:10px}
 .small{font-size:12px;color:#aaa;line-height:1.6}
 .badge{display:inline-block;background:#292940;border:1px solid #44445c;border-radius:999px;padding:4px 10px;font-size:12px;color:#c8baff;margin-top:8px}
+.row-group{background:#151524;border:1px solid #2d2d42;border-radius:12px;padding:12px 14px;margin-top:12px}
 </style>
 </head>
 <body>
 <main>
 <h1>🎬 Studio Animasi AI</h1>
-<div class="sub">Buat naskah, generate atau unggah voice-over, dan render video animasi 2D otomatis (YouTube 16:9 & Shorts 9:16)</div>
+<div class="sub">Buat naskah edukasi, voice-over AI yang natural & alami, dan render video (YouTube 16:9 & Shorts 9:16)</div>
 
 <section class="card">
-<h3>1. Buat Video & Voice-Over</h3>
+<h3>1. Buat Video & Voice-Over Edukasi</h3>
 
 <label>Topik video</label>
 <input id="idea" placeholder="Contoh: Fakta mengejutkan tentang Bulan">
 
 <label>Gaya video</label>
 <select id="style">
-<option value="Fakta seru">Fakta seru</option>
 <option value="Edukasi">Edukasi</option>
+<option value="Fakta seru">Fakta seru</option>
 <option value="Cerita inspiratif">Cerita inspiratif</option>
 <option value="Komedi">Komedi</option>
 <option value="Misteri">Misteri</option>
 <option value="Motivasi">Motivasi</option>
 </select>
 
-<label>Durasi (dipakai jika belum ada voice-over)</label>
+<label>Durasi video</label>
 <select id="duration">
 <option value="15">15 detik</option>
 <option value="30" selected>30 detik</option>
@@ -66,29 +64,29 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 <option value="s">Kotak 1:1</option>
 </select>
 
-<label>Preset Suara ElevenLabs</label>
-<select id="voicePreset">
-<option value="21m00Tcm4TlvDq8ikWAM">Rachel — Default ElevenLabs (21m00Tcm4TlvDq8ikWAM)</option>
-<option value="pNInz6obpgDQGcFmaJgB">Adam — Tegas & Jelas (pNInz6obpgDQGcFmaJgB)</option>
-<option value="EXAVITQu4vr4xnSDxMaL">Bella — Hangat & Edukatif (EXAVITQu4vr4xnSDxMaL)</option>
-<option value="custom">Custom Voice ID (isi di kolom bawah)</option>
+<div class="row-group">
+<label style="margin-top:0">Karakter Voice-Over AI Edukasi</label>
+<select id="voice">
+<option value="educator-warm">Guru / Narator Hangat & Jelas (Wanita Natural)</option>
+<option value="educator-calm">Penjelas Tenang & Terstruktur (Pria Natural)</option>
+<option value="educator-lively">Pencerita Edukatif Bersemangat</option>
 </select>
 
-<label>Voice ID ElevenLabs</label>
-<input id="voiceIdInput" value="21m00Tcm4TlvDq8ikWAM" placeholder="Masukkan Voice ID ElevenLabs">
-
-<label>Atau unggah file Voice-Over manual (MP3 / WAV / M4A / AAC)</label>
-<input id="voiceFile" type="file" accept=".mp3,.wav,.m4a,.aac,audio/*">
-<div id="voiceInfo" class="small">Belum ada voice-over aktif. Jika file di iPhone tidak bisa dipilih, pindahkan ke folder "On My iPhone" di aplikasi Files.</div>
-<audio id="voicePlayer" class="audio-preview" controls playsinline hidden></audio>
+<label>Tempo penyampaian narasi</label>
+<select id="pace">
+<option value="natural" selected>Natural & Alami (0.94x — mudah dipahami)</option>
+<option value="relaxed">Santai & Jelas (0.86x — penjelasan mendalam)</option>
+<option value="brisk">Ringkas & Mengalir (1.03x — konten cepat)</option>
+</select>
+<div class="small">Voice-over AI otomatis membacakan narasi tiap adegan secara alami saat video diputar maupun dirender.</div>
+</div>
 
 <div class="actions">
 <button id="generate">✨ Buat Naskah dengan AI</button>
-<button id="makeTts" class="tts-btn">🎙 Buat Voice-Over (ElevenLabs)</button>
 <button id="autoRender" class="secondary">⚡ Render Otomatis</button>
 <button id="newProject" class="secondary">🔄 Video Baru</button>
 </div>
-<div id="status">Masukkan topik lalu tekan Buat Naskah dengan AI, atau buat/unggah voice-over lalu render video.</div>
+<div id="status">Masukkan topik lalu tekan Buat Naskah dengan AI, atau langsung tekan Putar / Render Otomatis.</div>
 </section>
 
 <section class="card">
@@ -103,20 +101,14 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 <div id="renderBadge" class="badge">Format: Horizontal 16:9 (1280x720) · Durasi: 30.0d</div>
 
 <div class="actions">
-<button id="play">▶ Putar</button>
+<button id="play">▶ Putar (Dengan Voice-Over AI)</button>
 <button id="stop" class="secondary">■ Berhenti</button>
-<button id="speak" class="secondary">🔊 Dengarkan Narasi Perangkat</button>
+<button id="speak" class="secondary">🔊 Pratinjau Voice-Over AI</button>
 </div>
-
-<label>Suara narator perangkat (tombol Dengarkan Narasi Perangkat)</label>
-<select id="voice">
-<option value="female">Suara default</option>
-<option value="male">Suara alternatif</option>
-</select>
 
 <label>Musik latar saat render</label>
 <select id="music">
-<option value="on">Aktif (volume halus di bawah voice-over)</option>
+<option value="on">Aktif (ambience halus edukatif)</option>
 <option value="off">Mati</option>
 </select>
 
@@ -127,11 +119,11 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 </div>
 
 <video id="result" controls playsinline hidden></video>
-<p class="small">Catatan: Proses render di browser berjalan mengikuti durasi video agar animasi dan audio tersinkronisasi. Di iPhone Safari, gunakan <strong>Download Video Hasil Render</strong> atau <strong>Bagikan / Simpan (iPhone)</strong> lalu pilih <em>Save to Files</em>.</p>
+<p class="small">Catatan: Voice-over AI dibacakan langsung di perangkat dengan jeda alami antar-adegan. Di iPhone Safari, gunakan <strong>Download Video Hasil Render</strong> atau <strong>Bagikan / Simpan (iPhone)</strong> lalu pilih <em>Save to Files</em>.</p>
 </section>
 
 <footer class="small">
-Studio Animasi AI · Versi Gemini + ElevenLabs
+Studio Animasi AI · Versi Gemini + Voice-Over AI Edukasi
 </footer>
 </main>
 
@@ -176,12 +168,10 @@ let blob=null;
 let videoUrl=null;
 let audioCtx=null;
 let musicNodes=[];
-let voiceObjectUrl=null;
-let voiceAudioBuffer=null;
-let voiceElementDuration=0;
 let lastGeneratedTopic='';
 let lastGeneratedStyle='';
 let renderVersion=1;
+let lastSpokenSceneIndex=-1;
 
 function status(message){
 $('status').textContent=message;
@@ -202,27 +192,12 @@ $('downloadVideo').disabled=true;
 $('shareVideo').disabled=true;
 }
 
-function clearVoiceData(){
-voiceAudioBuffer=null;
-voiceElementDuration=0;
-if(voiceObjectUrl){
-URL.revokeObjectURL(voiceObjectUrl);
-voiceObjectUrl=null;
-}
-$('voiceFile').value='';
-$('voicePlayer').pause();
-$('voicePlayer').removeAttribute('src');
-$('voicePlayer').hidden=true;
-$('voiceInfo').textContent='Belum ada voice-over aktif. Jika file di iPhone tidak bisa dipilih, pindahkan ke folder "On My iPhone" di aplikasi Files.';
-}
-
 function resetForNewVideo(){
 stop();
 scenes=[];
 lastGeneratedTopic='';
 lastGeneratedStyle='';
 renderVersion+=1;
-clearVoiceData();
 clearRenderedResult();
 $('idea').value='';
 $('videoTitle').textContent='';
@@ -234,12 +209,6 @@ status('Siap membuat video baru. Masukkan topik baru, lalu tekan Buat Naskah den
 }
 
 function getActiveDuration(){
-if(voiceAudioBuffer&&voiceAudioBuffer.duration>0){
-return Number(voiceAudioBuffer.duration.toFixed(2));
-}
-if(voiceElementDuration>0){
-return Number(voiceElementDuration.toFixed(2));
-}
 return Number($('duration').value)||30;
 }
 
@@ -549,6 +518,55 @@ ctx.fillText(scene.emoji||'✨',w*0.5,h*0.23+Math.sin(t*2.4+index)*6);
 ctx.restore();
 }
 
+function getPaceRate(){
+const pace=$('pace').value;
+if(pace==='relaxed')return 0.86;
+if(pace==='brisk')return 1.03;
+return 0.94;
+}
+
+function getVoiceProfile(){
+const mode=$('voice').value;
+const voices=('speechSynthesis'in window)?speechSynthesis.getVoices():[];
+const idVoices=voices.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('id'));
+
+if(mode==='educator-calm'){
+const maleMatch=idVoices.find(v=>/ardi|male|pria|id-id/i.test(v.name));
+return {voice:maleMatch||idVoices[0]||null,pitch:0.88};
+}
+
+if(mode==='educator-lively'){
+const livelyMatch=idVoices.find(v=>/google|natural|damayanti|indonesia/i.test(v.name));
+return {voice:livelyMatch||idVoices[0]||null,pitch:1.1};
+}
+
+const warmMatch=idVoices.find(v=>/damayanti|natural|google|indonesia/i.test(v.name));
+return {voice:warmMatch||idVoices[0]||null,pitch:1.03};
+}
+
+function speakNaturalEducational(text){
+const clean=(text||'').replace(/\s+/g,' ').trim();
+if(!clean||!('speechSynthesis'in window))return;
+try{
+speechSynthesis.cancel();
+const profile=getVoiceProfile();
+const utterance=new SpeechSynthesisUtterance(clean);
+utterance.lang='id-ID';
+utterance.rate=getPaceRate();
+utterance.pitch=profile.pitch;
+if(profile.voice)utterance.voice=profile.voice;
+speechSynthesis.speak(utterance);
+}catch(_){}
+}
+
+function maybeSpeakCurrentScene(index,scene){
+if(!playing)return;
+if(index!==lastSpokenSceneIndex){
+lastSpokenSceneIndex=index;
+speakNaturalEducational(scene.text);
+}
+}
+
 function draw(time){
 const w=canvas.width;
 const h=canvas.height;
@@ -572,6 +590,8 @@ const sceneDur=activeDuration/scenes.length;
 const index=Math.min(scenes.length-1,Math.floor(t/sceneDur));
 const localT=t-index*sceneDur;
 const scene=scenes[index];
+maybeSpeakCurrentScene(index,scene);
+
 const paletteIndex=(index+renderVersion)%palettes.length;
 const colors=scene.colors||palettes[paletteIndex];
 const accent=accentColors[paletteIndex%accentColors.length];
@@ -684,99 +704,12 @@ container.appendChild(div);
 });
 }
 
-function syncVoicePreset(){
-const preset=$('voicePreset').value;
-if(preset!=='custom'){
-$('voiceIdInput').value=preset;
-}
-}
-
-async function applyAudioBlob(audioBlob,labelText){
-voiceAudioBuffer=null;
-voiceElementDuration=0;
-
-if(voiceObjectUrl){
-URL.revokeObjectURL(voiceObjectUrl);
-voiceObjectUrl=null;
-}
-
-const safeBlob=audioBlob.type
-?audioBlob
-:new Blob([audioBlob],{type:'audio/mpeg'});
-
-voiceObjectUrl=URL.createObjectURL(safeBlob);
-const player=$('voicePlayer');
-player.src=voiceObjectUrl;
-player.hidden=false;
-player.load();
-
-$('voiceInfo').textContent=`Memproses audio: ${labelText}...`;
-
-try{
-const arrayBuffer=await safeBlob.arrayBuffer();
-const tempCtx=new(window.AudioContext||window.webkitAudioContext)();
-voiceAudioBuffer=await tempCtx.decodeAudioData(arrayBuffer.slice(0));
-await tempCtx.close();
-
-duration=getActiveDuration();
-$('voiceInfo').textContent=`Aktif: ${labelText} (${duration.toFixed(1)} detik)`;
-updateBadge();
-status(`Voice-over siap (${duration.toFixed(1)} detik). Durasi video otomatis selaras.`);
-return;
-}catch(err){
-console.warn('decodeAudioData fallback ke elemen audio:',err);
-}
-
-await new Promise(resolve=>{
-const onLoaded=()=>{
-if(Number.isFinite(player.duration)&&player.duration>0){
-voiceElementDuration=player.duration;
-duration=getActiveDuration();
-$('voiceInfo').textContent=`Aktif: ${labelText} (${duration.toFixed(1)} detik)`;
-updateBadge();
-status(`Voice-over dimuat (${duration.toFixed(1)} detik).`);
-}else{
-$('voiceInfo').textContent=`Audio dimuat: ${labelText} (akan diputar saat render)`;
-}
-cleanup();
-resolve();
-};
-const onError=()=>{
-$('voiceInfo').textContent=`File dipilih: ${labelText} (jika tidak berbunyi, pindahkan file ke "On My iPhone" di aplikasi Files)`;
-cleanup();
-resolve();
-};
-const cleanup=()=>{
-player.removeEventListener('loadedmetadata',onLoaded);
-player.removeEventListener('error',onError);
-};
-player.addEventListener('loadedmetadata',onLoaded);
-player.addEventListener('error',onError);
-setTimeout(()=>{
-cleanup();
-resolve();
-},2500);
-});
-}
-
-async function handleVoiceUpload(event){
-const file=event.target.files&&event.target.files[0];
-if(!file){
-clearVoiceData();
-updateBadge();
-return;
-}
-
-clearRenderedResult();
-await applyAudioBlob(file,file.name);
-}
-
 function ensureScenesForRender(){
 if(scenes.length)return;
 const customTopic=$('idea').value.trim();
 scenes=fallbackMoonScenes.map((s,i)=>({
 emoji:s.emoji,
-text:customTopic&&i===0?`Membahas topik baru: ${customTopic}.`:s.text,
+text:customTopic&&i===0?`Mari kita pelajari fakta menarik tentang ${customTopic}.`:s.text,
 colors:palettes[i%palettes.length]
 }));
 $('videoTitle').textContent=customTopic||'3 Fakta Mengejutkan Tentang Bulan';
@@ -785,47 +718,6 @@ renderStoryboard();
 
 function narrationText(){
 return scenes.map(scene=>scene.text).join('. ').trim();
-}
-
-async function generateTts(){
-ensureScenesForRender();
-const text=narrationText();
-if(!text){
-status('Teks narasi masih kosong.');
-return;
-}
-
-const voiceId=$('voiceIdInput').value.trim()||'21m00Tcm4TlvDq8ikWAM';
-const style=$('style').value;
-
-$('makeTts').disabled=true;
-status('ElevenLabs sedang membuat suara voice-over...');
-
-try{
-const response=await fetch('/api/tts',{
-method:'POST',
-headers:{'Content-Type':'application/json'},
-body:JSON.stringify({text,voiceId,style})
-});
-
-if(!response.ok){
-let errMsg='ElevenLabs gagal membuat suara.';
-try{
-const errData=await response.json();
-if(errData&&errData.error)errMsg=errData.error;
-}catch(_){}
-throw new Error(errMsg);
-}
-
-const audioBlob=await response.blob();
-clearRenderedResult();
-await applyAudioBlob(audioBlob,'ElevenLabs TTS');
-status('Voice-over ElevenLabs berhasil dibuat dan siap dipakai render video.');
-}catch(error){
-status('Gagal membuat voice-over: '+error.message);
-}finally{
-$('makeTts').disabled=false;
-}
 }
 
 async function generate(){
@@ -842,7 +734,7 @@ clearRenderedResult();
 $('generate').disabled=true;
 $('storyboard').innerHTML='';
 $('videoTitle').textContent='';
-status('Gemini AI sedang membuat naskah baru...');
+status('Gemini AI sedang membuat naskah edukasi baru...');
 
 try{
 const variationSeed=`${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
@@ -887,7 +779,7 @@ $('videoTitle').textContent=data.title||topic;
 renderStoryboard();
 resizeCanvas();
 
-status('Berhasil! Naskah baru ('+scenes.length+' adegan) dibuat untuk topik "'+topic+'".');
+status('Berhasil! Naskah edukasi ('+scenes.length+' adegan) dibuat untuk topik "'+topic+'".');
 return true;
 }catch(error){
 status('Gagal: '+error.message);
@@ -899,13 +791,11 @@ $('generate').disabled=false;
 
 function stop(){
 playing=false;
+lastSpokenSceneIndex=-1;
 cancelAnimationFrame(raf);
-if($('voicePlayer')&&!$('voicePlayer').hidden){
 try{
-$('voicePlayer').pause();
-$('voicePlayer').currentTime=0;
-}catch(e){}
-}
+if('speechSynthesis'in window)speechSynthesis.cancel();
+}catch(_){}
 if(audioCtx){
 musicNodes.forEach(node=>{
 try{node.stop()}catch(e){}
@@ -922,6 +812,7 @@ const time=(performance.now()-started)/1000;
 
 if(time>=activeDuration){
 playing=false;
+lastSpokenSceneIndex=-1;
 draw(activeDuration-.01);
 return;
 }
@@ -934,38 +825,15 @@ function play(){
 ensureScenesForRender();
 stop();
 playing=true;
+lastSpokenSceneIndex=-1;
 started=performance.now();
-if(voiceObjectUrl&&$('voicePlayer')){
-$('voicePlayer').currentTime=0;
-$('voicePlayer').play().catch(()=>{});
-}
 animate();
 }
 
 function speak(){
 ensureScenesForRender();
-
-if(!('speechSynthesis'in window)){
-status('Browser tidak mendukung fitur suara.');
-return;
-}
-
-speechSynthesis.cancel();
-
-const utterance=new SpeechSynthesisUtterance(narrationText());
-utterance.lang='id-ID';
-utterance.rate=.95;
-
-const voices=speechSynthesis.getVoices();
-const idVoice=voices.find(voice=>
-voice.lang&&voice.lang.toLowerCase().startsWith('id')
-);
-
-if(idVoice)utterance.voice=idVoice;
-utterance.pitch=$('voice').value==='male'?.8:1.1;
-
-speechSynthesis.speak(utterance);
-status('Narasi diputar melalui suara perangkat.');
+speakNaturalEducational(narrationText());
+status('Memutar voice-over AI edukasi.');
 }
 
 async function buildAudioStreamForRecording(){
@@ -974,29 +842,9 @@ await audioCtx.resume();
 
 const destination=audioCtx.createMediaStreamDestination();
 
-if(voiceAudioBuffer){
-const voiceSource=audioCtx.createBufferSource();
-voiceSource.buffer=voiceAudioBuffer;
-const voiceGain=audioCtx.createGain();
-voiceGain.gain.value=1.0;
-voiceSource.connect(voiceGain);
-voiceGain.connect(destination);
-voiceSource.start(0);
-musicNodes.push(voiceSource);
-}else if(voiceObjectUrl&&$('voicePlayer')){
-const player=$('voicePlayer');
-player.currentTime=0;
-const mediaSource=audioCtx.createMediaElementSource(player);
-const voiceGain=audioCtx.createGain();
-voiceGain.gain.value=1.0;
-mediaSource.connect(voiceGain);
-voiceGain.connect(destination);
-await player.play().catch(()=>{});
-}
-
 if($('music').value==='on'){
 const master=audioCtx.createGain();
-master.gain.value=(voiceAudioBuffer||voiceObjectUrl)?0.025:0.05;
+master.gain.value=0.045;
 master.connect(destination);
 
 [130.81,164.81,196].forEach((frequency,index)=>{
@@ -1005,7 +853,7 @@ const gain=audioCtx.createGain();
 
 oscillator.type='sine';
 oscillator.frequency.value=frequency;
-gain.gain.value=index===0?.6:.25;
+gain.gain.value=index===0?.55:.22;
 
 oscillator.connect(gain);
 gain.connect(master);
@@ -1034,7 +882,7 @@ $('play').disabled=true;
 const activeDuration=getActiveDuration();
 duration=activeDuration;
 updateBadge();
-status(`Sedang merender video (${activeDuration.toFixed(1)} detik). Jangan tutup halaman...`);
+status(`Sedang merender video & voice-over AI (${activeDuration.toFixed(1)} detik). Jangan tutup halaman...`);
 
 try{
 const videoStream=canvas.captureStream(30);
@@ -1072,6 +920,7 @@ recorder.onstop=resolve;
 
 recorder.start(350);
 playing=true;
+lastSpokenSceneIndex=-1;
 started=performance.now();
 let lastStatusTick=0;
 
@@ -1102,7 +951,11 @@ recorder.stop();
 await finished;
 
 playing=false;
+lastSpokenSceneIndex=-1;
 cancelAnimationFrame(raf);
+try{
+if('speechSynthesis'in window)speechSynthesis.cancel();
+}catch(_){}
 
 const finalType=recorder.mimeType||mime||'video/webm';
 blob=new Blob(chunks,{type:finalType});
@@ -1198,13 +1051,9 @@ const style=$('style').value;
 const topicChanged=topic&&(topic!==lastGeneratedTopic||style!==lastGeneratedStyle||!scenes.length);
 
 if(topicChanged){
-clearVoiceData();
 updateBadge();
 const ok=await generate();
 if(!ok)return;
-}
-if(!voiceAudioBuffer&&!voiceObjectUrl){
-await generateTts();
 }
 await record();
 }
@@ -1212,16 +1061,12 @@ await record();
 $('idea').addEventListener('input',()=>{
 const cur=$('idea').value.trim();
 if(cur&&lastGeneratedTopic&&cur!==lastGeneratedTopic){
-clearVoiceData();
 clearRenderedResult();
 updateBadge();
 }
 draw(0);
 });
-$('voicePreset').addEventListener('change',syncVoicePreset);
-$('voiceFile').addEventListener('change',handleVoiceUpload);
 $('generate').addEventListener('click',generate);
-$('makeTts').addEventListener('click',generateTts);
 $('autoRender').addEventListener('click',autoRenderFlow);
 $('newProject').addEventListener('click',resetForNewVideo);
 $('ratio').addEventListener('change',()=>{
@@ -1238,6 +1083,10 @@ $('speak').addEventListener('click',speak);
 $('record').addEventListener('click',record);
 $('downloadVideo').addEventListener('click',triggerDirectDownload);
 $('shareVideo').addEventListener('click',shareOrSaveIos);
+
+if('speechSynthesis'in window){
+speechSynthesis.onvoiceschanged=()=>{};
+}
 
 resizeCanvas();
 })();
