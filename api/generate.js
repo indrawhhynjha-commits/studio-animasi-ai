@@ -1,3 +1,4 @@
+
 const GEMINI_MODELS = [
   "gemini-3.8-flash",
   "gemini-3.5-flash-lite"
@@ -11,14 +12,32 @@ function sanitizeText(value, fallback = "") {
 function normalizeScenes(rawScenes) {
   if (!Array.isArray(rawScenes)) return [];
 
-  return rawScenes
-    .slice(0, 8)
-    .map((scene) => {
-      const text = sanitizeText(scene?.text || scene?.narration || "");
-      const emoji = sanitizeText(scene?.emoji || "✨") || "✨";
-      return { text, emoji };
-    })
-    .filter((scene) => scene.text.length > 0);
+  return rawScenes.slice(0, 12).map((scene) => {
+    const objects = Array.isArray(scene?.objects)
+      ? scene.objects
+          .map((item) => {
+            if (typeof item === "string") return sanitizeText(item);
+            return sanitizeText(item?.name || "");
+          })
+          .filter(Boolean)
+          .slice(0, 6)
+      : [];
+
+    return {
+      text: sanitizeText(scene?.text || scene?.narration || ""),
+      emoji: sanitizeText(scene?.emoji || "✨") || "✨",
+      actor: sanitizeText(scene?.actor || "Tidak ada aktor"),
+      action: sanitizeText(scene?.action || "Bergerak secara alami"),
+      expression: sanitizeText(scene?.expression || "Ekspresi natural"),
+      objects,
+      visual: sanitizeText(scene?.visual || ""),
+      camera: sanitizeText(scene?.camera || "Slow zoom"),
+      mood: sanitizeText(scene?.mood || "Edukasi"),
+      duration: Number.isFinite(Number(scene?.duration))
+        ? Math.max(1, Number(scene.duration))
+        : 0
+    };
+  }).filter((scene) => scene.text.length > 0);
 }
 
 function parseJsonSafely(rawText) {
@@ -35,7 +54,8 @@ function parseJsonSafely(rawText) {
   } catch {
     const start = strippedFence.indexOf("{");
     const end = strippedFence.lastIndexOf("}");
-    if (start !== -1 && end !== -1 && end > start) {
+
+    if (start !== -1 && end > start) {
       try {
         return JSON.parse(strippedFence.slice(start, end + 1));
       } catch {
@@ -51,14 +71,15 @@ function sleep(ms) {
 }
 
 async function callGeminiModel(model, apiKey, prompt) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-  const maxAttempts = 2;
+  const endpoint =
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
   let lastError = null;
   let lastStatus = 502;
 
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    const timeoutId = setTimeout(() => controller.abort(), 25000);
 
     try {
       const response = await fetch(endpoint, {
@@ -69,14 +90,12 @@ async function callGeminiModel(model, apiKey, prompt) {
         },
         signal: controller.signal,
         body: JSON.stringify({
-          contents: [
-            {
-              parts: [{ text: prompt }]
-            }
-          ],
+          contents: [{
+            parts: [{ text: prompt }]
+          }],
           generationConfig: {
             responseMimeType: "application/json",
-            temperature: 0.9
+            temperature: 0.85
           }
         })
       });
@@ -89,31 +108,44 @@ async function callGeminiModel(model, apiKey, prompt) {
       }
 
       lastStatus = response.status;
-      const errMsg = data?.error?.message || "Gemini gagal membuat naskah.";
-      lastError = new Error(errMsg);
+      const message =
+        data?.error?.message || "Gemini gagal membuat storyboard.";
 
-      const isHighDemand =
+      lastError = new Error(message);
+
+      const retryable =
         response.status === 429 ||
         response.status === 503 ||
-        /high demand|overloaded|unavailable|quota/i.test(errMsg);
+        /high demand|overloaded|unavailable|quota/i.test(message);
 
-      if (isHighDemand && attempt < maxAttempts) {
+      if (retryable && attempt < 2) {
         await sleep(1200 * attempt);
         continue;
       }
 
-      return { ok: false, error: errMsg, status: response.status, isHighDemand };
-    } catch (err) {
-      lastError = err;
-      if (err?.name === "AbortError") {
+      return {
+        ok: false,
+        error: message,
+        status: response.status
+      };
+    } catch (error) {
+      lastError = error;
+
+      if (error?.name === "AbortError") {
         lastStatus = 504;
-        lastError = new Error("Permintaan ke Gemini melewati batas waktu. Coba lagi.");
+        lastError = new Error("Gemini melewati batas waktu. Coba lagi.");
       }
-      if (attempt < maxAttempts) {
+
+      if (attempt < 2) {
         await sleep(1000 * attempt);
         continue;
       }
-      return { ok: false, error: lastError.message, status: lastStatus, isHighDemand: true };
+
+      return {
+        ok: false,
+        error: lastError.message,
+        status: lastStatus
+      };
     } finally {
       clearTimeout(timeoutId);
     }
@@ -121,9 +153,8 @@ async function callGeminiModel(model, apiKey, prompt) {
 
   return {
     ok: false,
-    error: lastError?.message || "Gemini gagal membuat naskah.",
-    status: lastStatus,
-    isHighDemand: true
+    error: lastError?.message || "Gemini gagal membuat storyboard.",
+    status: lastStatus
   };
 }
 
@@ -135,6 +166,7 @@ export default async function handler(req, res) {
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
+
   if (!apiKey) {
     return res.status(500).json({
       error: "GEMINI_API_KEY belum terpasang di Vercel."
@@ -142,10 +174,15 @@ export default async function handler(req, res) {
   }
 
   try {
-    const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    const body = typeof req.body === "string"
+      ? JSON.parse(req.body || "{}")
+      : (req.body || {});
+
     const topic = sanitizeText(body.topic);
     const style = sanitizeText(body.style, "Fakta seru") || "Fakta seru";
-    const variationSeed = sanitizeText(body.variationSeed) || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const variationSeed = sanitizeText(body.variationSeed) ||
+      `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
     const parsedDuration = Number(body.duration);
     const duration = Number.isFinite(parsedDuration)
       ? Math.min(120, Math.max(10, Math.round(parsedDuration)))
@@ -163,47 +200,124 @@ export default async function handler(req, res) {
       });
     }
 
-    const recommendedScenes = duration <= 15 ? "3 sampai 4" : duration <= 35 ? "4 sampai 6" : "5 sampai 8";
+    const recommendedScenes =
+      duration <= 15 ? "4 sampai 5" :
+      duration <= 35 ? "7 sampai 9" :
+      "9 sampai 12";
 
     const prompt = `
-Buat naskah dan storyboard video pendek edukatif/menarik berbahasa Indonesia dengan sudut pandang segar dan berbeda dari percobaan sebelumnya.
+Kamu adalah sutradara animasi edukasi profesional, penulis naskah,
+dan storyboard artist.
 
-Topik: ${topic}
-Gaya: ${style}
-Target durasi total: ${duration} detik
-Kode variasi acak: ${variationSeed}
+Buat storyboard animasi edukasi berbahasa Indonesia.
 
-Aturan:
-1. Buat ${recommendedScenes} adegan yang mengalir jelas dari pembuka, isi utama, hingga penutup.
-2. Gunakan sudut pandang, contoh, dan urutan fakta yang bervariasi; hindari kalimat pembuka atau penutup yang klise/berulang.
-3. Setiap adegan berisi:
-   - "text": narasi singkat (1–2 kalimat pendek, jelas untuk diucapkan dan ditampilkan sebagai teks/subtitle).
-   - "emoji": satu emoji yang relevan dengan adegan.
-4. Jawab HANYA dengan JSON valid sesuai skema berikut tanpa teks tambahan:
+TOPIK: ${topic}
+GAYA VISUAL: ${style}
+DURASI: ${duration} detik
+KODE VARIASI: ${variationSeed}
+
+TUJUAN:
+Buat video yang terasa seperti film animasi edukasi profesional.
+Bukan slideshow, bukan kumpulan emoji, dan bukan gambar diam.
+
+JUMLAH ADEGAN:
+Buat ${recommendedScenes} adegan yang memiliki alur pembuka,
+penjelasan, contoh visual, dan penutup.
+
+ATURAN NARASI:
+1. Gunakan bahasa Indonesia yang alami dan menarik.
+2. Setiap adegan memiliki narasi pendek yang bisa dibacakan.
+3. Narasi seluruh adegan harus sesuai durasi video.
+4. Jangan mengulang fakta atau kalimat yang sama.
+
+ATURAN AKTOR:
+1. Pilih aktor yang cocok dengan topik.
+2. Aktor dapat berupa manusia animasi, ilmuwan, guru,
+   anak-anak, astronaut, hewan, atau karakter lain yang relevan.
+3. Aktor harus memiliki tindakan yang jelas.
+4. Berikan ekspresi wajah dan gerakan tubuh yang alami.
+5. Jika aktor berbicara, arahkan mulutnya untuk bergerak
+   mengikuti dialog atau narasi.
+6. Pertahankan identitas dan penampilan aktor secara konsisten
+   di seluruh adegan.
+
+ATURAN OBJEK:
+1. Tampilkan benda yang benar-benar berkaitan dengan topik.
+2. Gunakan objek spesifik, bukan objek generik.
+3. Contoh topik Bulan: Bulan, Bumi, Matahari, kawah,
+   permukaan Bulan, dan astronaut.
+4. Contoh topik cuaca: awan, tetesan hujan, petir,
+   matahari, termometer, dan angin.
+5. Jangan menampilkan objek yang tidak relevan.
+6. Objek harus memiliki fungsi visual dalam menjelaskan fakta.
+
+ATURAN GERAK:
+1. Setiap adegan harus memiliki gerakan yang jelas.
+2. Gunakan gerakan berjalan, menunjuk, melambaikan tangan,
+   menoleh, melompat, berputar, atau gerakan sesuai objek.
+3. Objek dapat bergerak secara alami.
+4. Gunakan kamera zoom, pan, tracking, atau close-up
+   secara bervariasi.
+5. Hindari gerakan yang terlalu cepat dan kaku.
+6. Hindari komposisi yang sama pada semua adegan.
+
+ATURAN VISUAL:
+1. Deskripsikan tampilan adegan secara spesifik.
+2. Gunakan objek yang dapat dikenali secara visual.
+3. Utamakan gaya animasi 3D berkualitas tinggi.
+4. Gunakan pencahayaan dan latar yang sesuai.
+5. Jangan hanya mendeskripsikan teks atau simbol.
+
+FORMAT:
+Jawab HANYA dengan JSON valid.
+Jangan gunakan markdown atau teks tambahan.
+
+Struktur JSON:
 {
-  "title": "Judul video singkat dan menarik",
+  "title": "Judul video",
   "scenes": [
-    { "text": "Narasi adegan", "emoji": "✨" }
+    {
+      "text": "Narasi adegan",
+      "emoji": "🌙",
+      "actor": "Deskripsi karakter",
+      "action": "Gerakan karakter",
+      "expression": "Ekspresi wajah",
+      "objects": [
+        "Objek visual pertama",
+        "Objek visual kedua"
+      ],
+      "visual": "Deskripsi lengkap tampilan adegan",
+      "camera": "Gerakan kamera",
+      "mood": "Suasana adegan",
+      "duration": 4
+    }
   ]
 }
+
+Pastikan setiap adegan memiliki detail yang berbeda dan sesuai
+dengan perkembangan cerita.
 `.trim();
 
     let result = null;
-    for (let i = 0; i < GEMINI_MODELS.length; i++) {
-      const modelName = GEMINI_MODELS[i];
+
+    for (const modelName of GEMINI_MODELS) {
       result = await callGeminiModel(modelName, apiKey, prompt);
       if (result.ok) break;
     }
 
     if (!result || !result.ok) {
-      return res.status(result?.status >= 400 && result?.status < 600 ? result.status : 502).json({
-        error: result?.error || "Gemini gagal membuat naskah."
+      const status = result?.status >= 400 && result.status < 600
+        ? result.status
+        : 502;
+
+      return res.status(status).json({
+        error: result?.error || "Gemini gagal membuat storyboard."
       });
     }
 
     if (!result.output) {
       return res.status(502).json({
-        error: "Gemini tidak mengembalikan isi naskah."
+        error: "Gemini tidak mengembalikan isi storyboard."
       });
     }
 
@@ -212,23 +326,26 @@ Aturan:
 
     if (!parsed || scenes.length === 0) {
       return res.status(502).json({
-        error: "Format hasil naskah dari AI tidak valid atau kosong."
+        error: "Format storyboard dari AI tidak valid atau kosong."
       });
     }
 
     const title = sanitizeText(parsed.title, topic) || topic;
 
     res.setHeader("Cache-Control", "no-store");
+
     return res.status(200).json({
       title,
       scenes,
       duration,
       style
     });
+
   } catch (error) {
     console.error("Generate error:", error);
+
     return res.status(500).json({
-      error: "Terjadi kesalahan pada server saat membuat naskah."
+      error: "Terjadi kesalahan pada server saat membuat storyboard."
     });
   }
 }
