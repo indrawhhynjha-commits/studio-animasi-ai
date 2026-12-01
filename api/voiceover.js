@@ -36,6 +36,22 @@ function pcm16ToWavBuffer(pcmBase64, sampleRate = 24000, numChannels = 1, bitsPe
   return Buffer.concat([header, pcmBytes]);
 }
 
+function extractAudioFromCandidates(data) {
+  const candidates = Array.isArray(data?.candidates) ? data.candidates : [];
+  for (const cand of candidates) {
+    const parts = Array.isArray(cand?.content?.parts) ? cand.content.parts : [];
+    for (const part of parts) {
+      const inline = part?.inlineData || part?.inline_data;
+      const mimeType = String(inline?.mimeType || inline?.mime_type || "");
+      const base64Data = inline?.data;
+      if (base64Data && mimeType.startsWith("audio/")) {
+        return { mimeType, base64Data };
+      }
+    }
+  }
+  return null;
+}
+
 async function tryElevenLabs(scriptText, voiceId, voiceStyle) {
   const apiKey = process.env.ELEVENLABS_API_KEY;
   if (!apiKey) return null;
@@ -81,7 +97,7 @@ async function tryElevenLabs(scriptText, voiceId, voiceStyle) {
 async function trySingleGeminiAudioModel(model, apiKey, prompt, voiceName) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const maxAttempts = 2;
-  let lastError = "Gagal membuat suara AI.";
+  let lastError = "Model tidak mengembalikan data audio.";
   let lastStatus = 502;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -114,26 +130,20 @@ async function trySingleGeminiAudioModel(model, apiKey, prompt, voiceName) {
       const data = await response.json().catch(() => null);
 
       if (response.ok) {
-        const parts = data?.candidates?.[0]?.content?.parts || [];
-        const audioPart = parts.find(
-          (p) => p?.inlineData?.data && String(p.inlineData.mimeType || "").startsWith("audio/")
-        );
-        if (audioPart?.inlineData?.data) {
-          const mimeType = String(audioPart.inlineData.mimeType || "audio/pcm");
-          const rawData = audioPart.inlineData.data;
-
+        const audioFound = extractAudioFromCandidates(data);
+        if (audioFound) {
+          const { mimeType, base64Data } = audioFound;
           if (mimeType.includes("wav")) {
-            return { ok: true, buffer: Buffer.from(rawData, "base64"), contentType: "audio/wav" };
+            return { ok: true, buffer: Buffer.from(base64Data, "base64"), contentType: "audio/wav" };
           }
           if (mimeType.includes("mp3") || mimeType.includes("mpeg")) {
-            return { ok: true, buffer: Buffer.from(rawData, "base64"), contentType: "audio/mpeg" };
+            return { ok: true, buffer: Buffer.from(base64Data, "base64"), contentType: "audio/mpeg" };
           }
-
           const rateMatch = /rate=(\d+)/i.exec(mimeType);
           const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
           return {
             ok: true,
-            buffer: pcm16ToWavBuffer(rawData, sampleRate, 1, 16),
+            buffer: pcm16ToWavBuffer(base64Data, sampleRate, 1, 16),
             contentType: "audio/wav"
           };
         }
@@ -197,7 +207,7 @@ async function tryGeminiHumanAudio(scriptText, voiceStyle) {
   const voiceName =
     voiceStyle === "tenang" ? "Charon" : voiceStyle === "bersemangat" ? "Puck" : "Aoede";
 
-  let lastFailure = { error: "Gagal membuat suara AI.", status: 502 };
+  let lastFailure = { error: "Model tidak mengembalikan data audio.", status: 502 };
 
   for (const model of GEMINI_AUDIO_MODELS) {
     const attemptResult = await trySingleGeminiAudioModel(model, apiKey, prompt, voiceName);
