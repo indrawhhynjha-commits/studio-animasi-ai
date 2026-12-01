@@ -1,11 +1,16 @@
 const GEMINI_AUDIO_MODELS = [
   "gemini-2.5-flash",
-  "gemini-3.8-flash"
+  "gemini-3.8-flash",
+  "gemini-2.5-flash-lite"
 ];
 
 function sanitizeText(value, fallback = "") {
   if (typeof value !== "string") return fallback;
   return value.replace(/\s+/g, " ").trim();
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function pcm16ToWavBuffer(pcmBase64, sampleRate = 24000, numChannels = 1, bitsPerSample = 16) {
@@ -74,6 +79,101 @@ async function tryElevenLabs(scriptText, voiceId, voiceStyle) {
   };
 }
 
+async function trySingleGeminiAudioModel(model, apiKey, prompt, voiceName) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const maxAttempts = 2;
+  let lastError = "Gagal membuat suara AI.";
+  let lastStatus = 502;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
+
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName
+                }
+              }
+            }
+          }
+        })
+      });
+
+      const data = await response.json().catch(() => null);
+
+      if (response.ok) {
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const audioPart = parts.find(
+          (p) => p?.inlineData?.data && String(p.inlineData.mimeType || "").startsWith("audio/")
+        );
+        if (audioPart?.inlineData?.data) {
+          const mimeType = String(audioPart.inlineData.mimeType || "audio/pcm");
+          const rawData = audioPart.inlineData.data;
+
+          if (mimeType.includes("wav")) {
+            return { ok: true, buffer: Buffer.from(rawData, "base64"), contentType: "audio/wav" };
+          }
+          if (mimeType.includes("mp3") || mimeType.includes("mpeg")) {
+            return { ok: true, buffer: Buffer.from(rawData, "base64"), contentType: "audio/mpeg" };
+          }
+
+          const rateMatch = /rate=(\d+)/i.exec(mimeType);
+          const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+          return {
+            ok: true,
+            buffer: pcm16ToWavBuffer(rawData, sampleRate, 1, 16),
+            contentType: "audio/wav"
+          };
+        }
+        lastError = "Model tidak mengembalikan data audio.";
+      } else {
+        lastStatus = response.status;
+        lastError = data?.error?.message || lastError;
+        const isHighDemand =
+          response.status === 429 ||
+          response.status === 503 ||
+          /high demand|overloaded|unavailable|quota/i.test(lastError);
+
+        if (isHighDemand && attempt < maxAttempts) {
+          await sleep(1100 * attempt);
+          continue;
+        }
+      }
+
+      return { ok: false, error: lastError, status: lastStatus };
+    } catch (err) {
+      if (err?.name === "AbortError") {
+        lastStatus = 504;
+        lastError = "Permintaan voice-over melewati batas waktu.";
+      } else {
+        lastError = err?.message || lastError;
+      }
+      if (attempt < maxAttempts) {
+        await sleep(1000 * attempt);
+        continue;
+      }
+      return { ok: false, error: lastError, status: lastStatus };
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  return { ok: false, error: lastError, status: lastStatus };
+}
+
 async function tryGeminiHumanAudio(scriptText, voiceStyle) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -98,70 +198,22 @@ async function tryGeminiHumanAudio(scriptText, voiceStyle) {
   const voiceName =
     voiceStyle === "tenang" ? "Charon" : voiceStyle === "bersemangat" ? "Puck" : "Aoede";
 
-  let audioPart = null;
-  let lastErrorMessage = "Gagal membuat suara AI.";
-  let lastStatus = 502;
+  let lastFailure = { error: "Gagal membuat suara AI.", status: 502 };
 
   for (const model of GEMINI_AUDIO_MODELS) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseModalities: ["AUDIO"],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: {
-                voiceName
-              }
-            }
-          }
-        }
-      })
-    });
-
-    const data = await response.json().catch(() => null);
-
-    if (response.ok) {
-      const parts = data?.candidates?.[0]?.content?.parts || [];
-      audioPart = parts.find(
-        (p) => p?.inlineData?.data && String(p.inlineData.mimeType || "").startsWith("audio/")
-      );
-      if (audioPart) break;
-      lastErrorMessage = "Model tidak mengembalikan data audio.";
-    } else {
-      lastStatus = response.status;
-      lastErrorMessage = data?.error?.message || lastErrorMessage;
+    const attemptResult = await trySingleGeminiAudioModel(model, apiKey, prompt, voiceName);
+    if (attemptResult.ok) {
+      return {
+        buffer: attemptResult.buffer,
+        contentType: attemptResult.contentType
+      };
     }
+    lastFailure = attemptResult;
   }
 
-  if (!audioPart?.inlineData?.data) {
-    const err = new Error(lastErrorMessage);
-    err.status = lastStatus;
-    throw err;
-  }
-
-  const mimeType = String(audioPart.inlineData.mimeType || "audio/pcm");
-  const rawData = audioPart.inlineData.data;
-
-  if (mimeType.includes("wav")) {
-    return { buffer: Buffer.from(rawData, "base64"), contentType: "audio/wav" };
-  }
-  if (mimeType.includes("mp3") || mimeType.includes("mpeg")) {
-    return { buffer: Buffer.from(rawData, "base64"), contentType: "audio/mpeg" };
-  }
-
-  const rateMatch = /rate=(\d+)/i.exec(mimeType);
-  const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
-  return {
-    buffer: pcm16ToWavBuffer(rawData, sampleRate, 1, 16),
-    contentType: "audio/wav"
-  };
+  const err = new Error(lastFailure.error);
+  err.status = lastFailure.status;
+  throw err;
 }
 
 export default async function handler(req, res) {
