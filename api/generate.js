@@ -62,6 +62,7 @@ export default async function handler(req, res) {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     const topic = sanitizeText(body.topic);
     const style = sanitizeText(body.style, "Fakta seru") || "Fakta seru";
+    const variationSeed = sanitizeText(body.variationSeed) || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const parsedDuration = Number(body.duration);
     const duration = Number.isFinite(parsedDuration)
       ? Math.min(120, Math.max(10, Math.round(parsedDuration)))
@@ -82,18 +83,20 @@ export default async function handler(req, res) {
     const recommendedScenes = duration <= 15 ? "3 sampai 4" : duration <= 35 ? "4 sampai 6" : "5 sampai 8";
 
     const prompt = `
-Buat naskah dan storyboard video pendek edukatif/menarik berbahasa Indonesia.
+Buat naskah dan storyboard video pendek edukatif/menarik berbahasa Indonesia dengan sudut pandang segar dan berbeda dari percobaan sebelumnya.
 
 Topik: ${topic}
 Gaya: ${style}
 Target durasi total: ${duration} detik
+Kode variasi acak: ${variationSeed}
 
 Aturan:
 1. Buat ${recommendedScenes} adegan yang mengalir jelas dari pembuka, isi utama, hingga penutup.
-2. Setiap adegan berisi:
+2. Gunakan sudut pandang, contoh, dan urutan fakta yang bervariasi; hindari kalimat pembuka atau penutup yang klise/berulang.
+3. Setiap adegan berisi:
    - "text": narasi singkat (1–2 kalimat pendek, jelas untuk diucapkan dan ditampilkan sebagai teks/subtitle).
    - "emoji": satu emoji yang relevan dengan adegan.
-3. Jawab HANYA dengan JSON valid sesuai skema berikut tanpa teks tambahan:
+4. Jawab HANYA dengan JSON valid sesuai skema berikut tanpa teks tambahan:
 {
   "title": "Judul video singkat dan menarik",
   "scenes": [
@@ -122,7 +125,7 @@ Aturan:
           ],
           generationConfig: {
             responseMimeType: "application/json",
-            temperature: 0.7
+            temperature: 0.9
           }
         })
       });
@@ -157,6 +160,7 @@ Aturan:
 
     const title = sanitizeText(parsed.title, topic) || topic;
 
+    res.setHeader("Cache-Control", "no-store");
     return res.status(200).json({
       title,
       scenes,
