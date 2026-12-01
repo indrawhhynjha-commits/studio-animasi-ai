@@ -181,7 +181,7 @@ let voiceAudioBuffer=null;
 let voiceElementDuration=0;
 let lastGeneratedTopic='';
 let lastGeneratedStyle='';
-let renderVersion=0;
+let renderVersion=1;
 
 function status(message){
 $('status').textContent=message;
@@ -221,6 +221,7 @@ stop();
 scenes=[];
 lastGeneratedTopic='';
 lastGeneratedStyle='';
+renderVersion+=1;
 clearVoiceData();
 clearRenderedResult();
 $('idea').value='';
@@ -389,7 +390,7 @@ ctx.translate(cx,cy);
 
 ctx.save();
 ctx.rotate(-0.22+angleOffset);
-ctx.strokeStyle='rgba(165,180,252,0.48)';
+ctx.strokeStyle='rgba(165,180,252,0.52)';
 ctx.lineWidth=Math.max(2,planetRadius*0.04);
 ctx.setLineDash([8,8]);
 ctx.beginPath();
@@ -402,7 +403,7 @@ drawEarthIllustration(0,0,planetRadius,t,0.18);
 drawMoonIllustration(0,0,planetRadius,t,1.1);
 }
 
-const angle=t*1.45+angleOffset;
+const angle=t*1.6+angleOffset;
 const satX=Math.cos(angle)*orbitRx;
 const satY=Math.sin(angle)*orbitRy;
 ctx.fillStyle='#fde047';
@@ -420,22 +421,22 @@ ctx.restore();
 function drawStarburstCard(cx,cy,radius,t,accentColor){
 ctx.save();
 ctx.translate(cx,cy);
-ctx.rotate(t*0.35);
+ctx.rotate(t*0.45);
 
 ctx.strokeStyle=accentColor;
-ctx.lineWidth=3;
-for(let i=0;i<8;i++){
-const ang=(i/8)*Math.PI*2;
+ctx.lineWidth=3.5;
+for(let i=0;i<10;i++){
+const ang=(i/10)*Math.PI*2;
 ctx.beginPath();
-ctx.moveTo(Math.cos(ang)*radius*0.55,Math.sin(ang)*radius*0.55);
-ctx.lineTo(Math.cos(ang)*radius*0.95,Math.sin(ang)*radius*0.95);
+ctx.moveTo(Math.cos(ang)*radius*0.52,Math.sin(ang)*radius*0.52);
+ctx.lineTo(Math.cos(ang)*radius*0.98,Math.sin(ang)*radius*0.98);
 ctx.stroke();
 }
 
-ctx.rotate(-t*0.35);
-ctx.fillStyle='rgba(15,23,42,0.72)';
+ctx.rotate(-t*0.45);
+ctx.fillStyle='rgba(15,23,42,0.75)';
 ctx.beginPath();
-ctx.arc(0,0,radius*0.52,0,Math.PI*2);
+ctx.arc(0,0,radius*0.5,0,Math.PI*2);
 ctx.fill();
 ctx.restore();
 }
@@ -444,8 +445,8 @@ function drawRakaCharacter(x,y,scale,t,poseIndex=0,accent='#4f46e5'){
 ctx.save();
 ctx.translate(x,y);
 ctx.scale(scale,scale);
-const sway=Math.sin(t*3.2+poseIndex)*3.5;
-const armWave=Math.sin(t*4.5+poseIndex)*0.22;
+const sway=Math.sin(t*3.2+poseIndex)*4;
+const armWave=Math.sin(t*4.5+poseIndex)*0.25;
 
 ctx.save();
 ctx.translate(28+sway*0.4,34);
@@ -515,13 +516,13 @@ drawEarthIllustration(mainX,h*0.25-slideOffset,w*0.14,t,0.35);
 }else if(variant===3){
 drawOrbitSystem(mainX,h*0.25-slideOffset,w*0.21,w*0.095,w*0.1,t,false,-0.25);
 }else{
-drawStarburstCard(mainX,h*0.25-slideOffset,w*0.15,t,'rgba(250,204,21,0.55)');
+drawStarburstCard(mainX,h*0.25-slideOffset,w*0.15,t,'rgba(250,204,21,0.65)');
 }
 
 ctx.textAlign='center';
 ctx.textBaseline='middle';
 ctx.font=`${Math.round(w*0.11)}px Arial`;
-ctx.fillText(scene.emoji||'🌕',w*0.5,h*0.43+Math.sin(t*2.4+index)*5);
+ctx.fillText(scene.emoji||'✨',w*0.5,h*0.43+Math.sin(t*2.4+index)*6);
 }else{
 const rakaX=variant%2===0?w*0.14:w*0.86;
 const mainX=variant%2===0?w*0.75:w*0.25;
@@ -536,13 +537,13 @@ drawEarthIllustration(mainX,h*0.32-slideOffset,h*0.14,t,0.35);
 }else if(variant===3){
 drawOrbitSystem(mainX,h*0.32-slideOffset,h*0.22,h*0.1,h*0.095,t,false,-0.25);
 }else{
-drawStarburstCard(mainX,h*0.32-slideOffset,h*0.15,t,'rgba(56,189,248,0.6)');
+drawStarburstCard(mainX,h*0.32-slideOffset,h*0.15,t,'rgba(56,189,248,0.65)');
 }
 
 ctx.textAlign='center';
 ctx.textBaseline='middle';
 ctx.font=`${Math.round(h*0.125)}px Arial`;
-ctx.fillText(scene.emoji||'🌕',w*0.5,h*0.23+Math.sin(t*2.4+index)*5);
+ctx.fillText(scene.emoji||'✨',w*0.5,h*0.23+Math.sin(t*2.4+index)*6);
 }
 
 ctx.restore();
@@ -554,15 +555,16 @@ const h=canvas.height;
 const isPortrait=h>w;
 const activeDuration=getActiveDuration();
 const t=Math.max(0,time||0);
+const activeTopic=$('videoTitle').textContent.trim()||$('idea').value.trim()||'STUDIO ANIMASI AI';
 
 if(!scenes.length){
 ctx.fillStyle='#090919';
 ctx.fillRect(0,0,w,h);
-drawOrbitSystem(w*0.5,h*0.34,Math.min(w,h)*0.22,Math.min(w,h)*0.1,Math.min(w,h)*0.11,0,false);
+drawOrbitSystem(w*0.5,h*0.34,Math.min(w,h)*0.22,Math.min(w,h)*0.1,Math.min(w,h)*0.11,t,false,renderVersion*0.5);
 ctx.fillStyle='#ffffff';
 ctx.textAlign='center';
 ctx.font=`bold ${Math.round(Math.min(w,h)*0.042)}px Arial`;
-ctx.fillText('STUDIO ANIMASI AI',w*0.5,h*0.6);
+ctx.fillText(activeTopic.toUpperCase(),w*0.5,h*0.6);
 return;
 }
 
@@ -581,25 +583,25 @@ ctx.fillStyle=bg;
 ctx.fillRect(0,0,w,h);
 
 stars.forEach((s,idx)=>{
-const driftX=((t*8*(idx%3===0?1:-1))%w);
+const driftX=((t*12*(idx%3===0?1:-1))%w);
 const sx=(s.x*w+driftX+w)%w;
-const alpha=0.32+0.58*Math.abs(Math.sin(t*1.8+s.phase));
+const alpha=0.35+0.55*Math.abs(Math.sin(t*2.2+s.phase));
 ctx.fillStyle=`rgba(255,255,255,${alpha.toFixed(2)})`;
 ctx.beginPath();
 ctx.arc(sx,s.y*h,s.r*(isPortrait?1.15:1),0,Math.PI*2);
 ctx.fill();
 });
 
-const badgeW=Math.min(w*0.44,280);
+const badgeW=Math.min(w*0.48,310);
 const badgeH=Math.max(36,Math.round(Math.min(w,h)*0.05));
-ctx.fillStyle='rgba(255,255,255,0.14)';
+ctx.fillStyle='rgba(255,255,255,0.16)';
 drawRoundRect(w*0.05,h*0.05,badgeW,badgeH,999);
 ctx.fill();
 ctx.fillStyle='#e0e7ff';
 ctx.textAlign='left';
 ctx.textBaseline='middle';
 ctx.font=`bold ${Math.max(14,Math.round(badgeH*0.44))}px Arial`;
-ctx.fillText(`ADEGAN ${index+1} / ${scenes.length}`,w*0.05+16,h*0.05+badgeH*0.52);
+ctx.fillText(`ADEGAN ${index+1}/${scenes.length} · ${t.toFixed(1)}s`,w*0.05+16,h*0.05+badgeH*0.52);
 
 drawSceneVisual(index,scene,w,h,isPortrait,t,localT,accent);
 
@@ -649,7 +651,7 @@ ctx.restore();
 
 ctx.fillStyle='rgba(255,255,255,0.72)';
 ctx.font=`bold ${Math.max(12,Math.round(Math.min(w,h)*0.021))}px Arial`;
-ctx.fillText(($('videoTitle').textContent||$('idea').value.trim()||'STUDIO ANIMASI AI').toUpperCase(),w*0.5,h*0.935);
+ctx.fillText(activeTopic.toUpperCase(),w*0.5,h*0.935);
 
 ctx.fillStyle='rgba(255,255,255,0.22)';
 ctx.fillRect(0,h-8,w,8);
@@ -672,6 +674,7 @@ const textarea=document.createElement('textarea');
 textarea.value=scene.text;
 textarea.addEventListener('input',()=>{
 scene.text=textarea.value;
+clearRenderedResult();
 draw(0);
 });
 
@@ -764,13 +767,19 @@ updateBadge();
 return;
 }
 
+clearRenderedResult();
 await applyAudioBlob(file,file.name);
 }
 
 function ensureScenesForRender(){
 if(scenes.length)return;
-scenes=fallbackMoonScenes.map((s,i)=>({...s,colors:palettes[i%palettes.length]}));
-$('videoTitle').textContent=$('idea').value.trim()||'3 Fakta Mengejutkan Tentang Bulan';
+const customTopic=$('idea').value.trim();
+scenes=fallbackMoonScenes.map((s,i)=>({
+emoji:s.emoji,
+text:customTopic&&i===0?`Membahas topik baru: ${customTopic}.`:s.text,
+colors:palettes[i%palettes.length]
+}));
+$('videoTitle').textContent=customTopic||'3 Fakta Mengejutkan Tentang Bulan';
 renderStoryboard();
 }
 
@@ -809,6 +818,7 @@ throw new Error(errMsg);
 }
 
 const audioBlob=await response.blob();
+clearRenderedResult();
 await applyAudioBlob(audioBlob,'ElevenLabs TTS');
 status('Voice-over ElevenLabs berhasil dibuat dan siap dipakai render video.');
 }catch(error){
@@ -1060,7 +1070,7 @@ const finished=new Promise(resolve=>{
 recorder.onstop=resolve;
 });
 
-recorder.start(400);
+recorder.start(350);
 playing=true;
 started=performance.now();
 let lastStatusTick=0;
@@ -1101,7 +1111,8 @@ if(!blob.size){
 throw new Error('Hasil rekaman kosong. Coba buka langsung di Safari iPhone.');
 }
 
-videoUrl=URL.createObjectURL(blob);
+renderVersion+=1;
+videoUrl=URL.createObjectURL(blob)+'#v='+renderVersion;
 
 const vid=$('result');
 vid.src=videoUrl;
@@ -1135,7 +1146,7 @@ function getOutputFilename(){
 const ratio=$('ratio').value;
 const ratioTag=ratio==='h'?'16x9':ratio==='s'?'1x1':'9x16';
 const extension=(blob&&blob.type.includes('mp4'))?'mp4':'webm';
-return `studio-animasi-${ratioTag}-${renderVersion||1}.${extension}`;
+return `studio-animasi-${ratioTag}-v${renderVersion}.${extension}`;
 }
 
 function triggerDirectDownload(){
@@ -1205,6 +1216,7 @@ clearVoiceData();
 clearRenderedResult();
 updateBadge();
 }
+draw(0);
 });
 $('voicePreset').addEventListener('change',syncVoicePreset);
 $('voiceFile').addEventListener('change',handleVoiceUpload);
