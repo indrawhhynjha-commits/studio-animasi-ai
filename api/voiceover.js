@@ -1,4 +1,4 @@
-const AUDIO_MODELS = [
+const GEMINI_AUDIO_MODELS = [
   "gemini-2.5-flash",
   "gemini-3.8-flash"
 ];
@@ -32,20 +32,148 @@ function pcm16ToWavBuffer(pcmBase64, sampleRate = 24000, numChannels = 1, bitsPe
   return Buffer.concat([header, pcmBytes]);
 }
 
+async function tryElevenLabs(scriptText, voiceId, voiceStyle) {
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  if (!apiKey) return null;
+
+  const targetVoiceId = sanitizeText(voiceId, "21m00Tcm4TlvDq8ikWAM") || "21m00Tcm4TlvDq8ikWAM";
+  const endpoint = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(targetVoiceId)}`;
+
+  const stability = voiceStyle === "tenang" ? 0.52 : voiceStyle === "bersemangat" ? 0.35 : 0.42;
+  const similarityBoost = 0.82;
+  const style = voiceStyle === "bersemangat" ? 0.45 : 0.25;
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "xi-api-key": apiKey,
+      Accept: "audio/mpeg"
+    },
+    body: JSON.stringify({
+      text: scriptText,
+      model_id: "eleven_multilingual_v2",
+      voice_settings: {
+        stability,
+        similarity_boost: similarityBoost,
+        style,
+        use_speaker_boost: true
+      }
+    })
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    throw new Error(errText || `ElevenLabs error ${response.status}`);
+  }
+
+  const arrayBuffer = await response.arrayBuffer();
+  return {
+    buffer: Buffer.from(arrayBuffer),
+    contentType: "audio/mpeg"
+  };
+}
+
+async function tryGeminiHumanAudio(scriptText, voiceStyle) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY belum terpasang di Vercel.");
+  }
+
+  const deliveryGuide =
+    voiceStyle === "tenang"
+      ? "Ucapkan dengan nada kalem, hangat, berwibawa, dan terukur seperti pembawa acara dokumenter edukasi manusia. Beri jeda singkat di setiap koma dan titik."
+      : voiceStyle === "bersemangat"
+      ? "Ucapkan dengan nada hidup, penuh antusiasme wajar, ekspresif, dan bersahabat seperti kreator edukasi manusia yang sedang bercerita langsung."
+      : "Ucapkan dengan nada hangat, natural, mengalir, dan penuh empati seperti manusia bercerita kepada teman belajar. Hindari nada datar atau membacakan kaku.";
+
+  const prompt = [
+    "Kamu adalah pengisi suara manusia profesional untuk video edukasi berbahasa Indonesia.",
+    deliveryGuide,
+    "Baca naskah berikut secara natural dengan intonasi manusia nyata tanpa menambahkan kata lain:",
+    "",
+    scriptText
+  ].join("\n");
+
+  const voiceName =
+    voiceStyle === "tenang" ? "Charon" : voiceStyle === "bersemangat" ? "Puck" : "Aoede";
+
+  let audioPart = null;
+  let lastErrorMessage = "Gagal membuat suara AI.";
+  let lastStatus = 502;
+
+  for (const model of GEMINI_AUDIO_MODELS) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                voiceName
+              }
+            }
+          }
+        }
+      })
+    });
+
+    const data = await response.json().catch(() => null);
+
+    if (response.ok) {
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      audioPart = parts.find(
+        (p) => p?.inlineData?.data && String(p.inlineData.mimeType || "").startsWith("audio/")
+      );
+      if (audioPart) break;
+      lastErrorMessage = "Model tidak mengembalikan data audio.";
+    } else {
+      lastStatus = response.status;
+      lastErrorMessage = data?.error?.message || lastErrorMessage;
+    }
+  }
+
+  if (!audioPart?.inlineData?.data) {
+    const err = new Error(lastErrorMessage);
+    err.status = lastStatus;
+    throw err;
+  }
+
+  const mimeType = String(audioPart.inlineData.mimeType || "audio/pcm");
+  const rawData = audioPart.inlineData.data;
+
+  if (mimeType.includes("wav")) {
+    return { buffer: Buffer.from(rawData, "base64"), contentType: "audio/wav" };
+  }
+  if (mimeType.includes("mp3") || mimeType.includes("mpeg")) {
+    return { buffer: Buffer.from(rawData, "base64"), contentType: "audio/mpeg" };
+  }
+
+  const rateMatch = /rate=(\d+)/i.exec(mimeType);
+  const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+  return {
+    buffer: pcm16ToWavBuffer(rawData, sampleRate, 1, 16),
+    contentType: "audio/wav"
+  };
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Gunakan metode POST." });
-  }
-
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({ error: "GEMINI_API_KEY belum terpasang di Vercel." });
   }
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     const scriptText = sanitizeText(body.text);
     const voiceStyle = sanitizeText(body.voiceStyle, "hangat");
+    const voiceId = sanitizeText(body.voiceId, "21m00Tcm4TlvDq8ikWAM");
 
     if (!scriptText) {
       return res.status(400).json({ error: "Teks narasi wajib diisi." });
@@ -55,88 +183,25 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Teks narasi terlalu panjang (maksimal 2500 karakter)." });
     }
 
-    const toneInstruction =
-      voiceStyle === "tenang"
-        ? "Bicara dengan nada tenang, terstruktur, jelas, dan bersahabat seperti mentor edukasi."
-        : voiceStyle === "bersemangat"
-        ? "Bicara dengan nada hidup, antusias, alami, dan menarik seperti kreator edukasi manusia."
-        : "Bicara dengan nada hangat, natural, ekspresif, dan seperti manusia berbicara langsung kepada penonton.";
-
-    const prompt = `Bacakan naskah bahasa Indonesia berikut dengan suara manusia yang alami, penuh penekanan kata yang wajar, dan jeda kalimat yang nyaman didengar. ${toneInstruction} Jangan tambahkan kata pembuka atau penutup di luar naskah:\n\n${scriptText}`;
-
-    const voiceName =
-      voiceStyle === "tenang" ? "Charon" : voiceStyle === "bersemangat" ? "Puck" : "Aoede";
-
-    let audioPart = null;
-    let lastErrorMessage = "Gagal membuat voice-over AI.";
-    let lastStatus = 502;
-
-    for (const model of AUDIO_MODELS) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
-        },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseModalities: ["AUDIO"],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: {
-                  voiceName
-                }
-              }
-            }
-          }
-        })
-      });
-
-      const data = await response.json().catch(() => null);
-
-      if (response.ok) {
-        const parts = data?.candidates?.[0]?.content?.parts || [];
-        audioPart = parts.find((p) => p?.inlineData?.data && String(p.inlineData.mimeType || "").startsWith("audio/"));
-        if (audioPart) break;
-        lastErrorMessage = "Model tidak mengembalikan data audio.";
-      } else {
-        lastStatus = response.status;
-        lastErrorMessage = data?.error?.message || lastErrorMessage;
-      }
+    let result = null;
+    try {
+      result = await tryElevenLabs(scriptText, voiceId, voiceStyle);
+    } catch (elErr) {
+      console.warn("ElevenLabs fallback ke Gemini Audio:", elErr?.message);
     }
 
-    if (!audioPart?.inlineData?.data) {
-      return res.status(lastStatus >= 400 && lastStatus < 600 ? lastStatus : 502).json({
-        error: lastErrorMessage
-      });
+    if (!result) {
+      result = await tryGeminiHumanAudio(scriptText, voiceStyle);
     }
 
-    const mimeType = String(audioPart.inlineData.mimeType || "audio/pcm");
-    const rawData = audioPart.inlineData.data;
-
-    let outputBuffer;
-    let contentType = "audio/wav";
-
-    if (mimeType.includes("wav")) {
-      outputBuffer = Buffer.from(rawData, "base64");
-      contentType = "audio/wav";
-    } else if (mimeType.includes("mp3") || mimeType.includes("mpeg")) {
-      outputBuffer = Buffer.from(rawData, "base64");
-      contentType = "audio/mpeg";
-    } else {
-      const rateMatch = /rate=(\d+)/i.exec(mimeType);
-      const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
-      outputBuffer = pcm16ToWavBuffer(rawData, sampleRate, 1, 16);
-      contentType = "audio/wav";
-    }
-
-    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Type", result.contentType);
     res.setHeader("Cache-Control", "no-store");
-    return res.status(200).send(outputBuffer);
+    return res.status(200).send(result.buffer);
   } catch (error) {
     console.error("Voiceover API error:", error);
-    return res.status(500).json({ error: "Terjadi kesalahan saat membuat voice-over AI." });
+    const statusCode = error?.status >= 400 && error?.status < 600 ? error.status : 500;
+    return res.status(statusCode).json({
+      error: error?.message || "Terjadi kesalahan saat membuat voice-over AI."
+    });
   }
 }
