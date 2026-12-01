@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -14,28 +13,32 @@ h1{font-size:27px;margin-bottom:6px}
 .card{background:#1c1c2c;border:1px solid #34344a;border-radius:15px;padding:17px;margin-bottom:16px}
 label{display:block;margin:13px 0 7px;font-size:14px;color:#ddd}
 input,select,textarea{width:100%;padding:13px;border-radius:9px;border:1px solid #44445c;background:#10101b;color:white;font-size:15px}
+input[type="file"]{padding:10px}
 button{padding:13px 16px;border:0;border-radius:9px;background:#7657ed;color:white;font-weight:bold;font-size:14px;cursor:pointer}
-button:disabled{opacity:.5}
+button:disabled{opacity:.5;cursor:not-allowed}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
 .secondary{background:#34344a}
+.download-btn{background:#16a34a}
 #status{color:#c8baff;font-size:14px;line-height:1.5;margin-top:12px}
 .scene{background:#292940;padding:13px;border-radius:10px;margin:10px 0}
 .scene textarea{margin-top:8px;min-height:75px}
 canvas{width:100%;background:#080812;border-radius:12px;display:block}
 video{width:100%;margin-top:12px;border-radius:12px;background:#000}
+.audio-preview{width:100%;margin-top:10px}
 .small{font-size:12px;color:#aaa;line-height:1.6}
+.badge{display:inline-block;background:#292940;border:1px solid #44445c;border-radius:999px;padding:4px 10px;font-size:12px;color:#c8baff;margin-top:8px}
 </style>
 </head>
 <body>
 <main>
 <h1>🎬 Studio Animasi AI</h1>
-<div class="sub">Buat naskah dan animasi video dengan Gemini AI</div>
+<div class="sub">Buat naskah, unggah voice-over, dan render video otomatis (YouTube 16:9 & Shorts 9:16)</div>
 
 <section class="card">
-<h3>1. Buat Video</h3>
+<h3>1. Buat Video & Unggah Voice-Over</h3>
 
 <label>Topik video</label>
-<input id="idea" placeholder="Contoh: Fakta unik tentang Jepang">
+<input id="idea" placeholder="Contoh: Fakta mengejutkan tentang Bulan">
 
 <label>Gaya video</label>
 <select id="style">
@@ -47,7 +50,7 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 <option value="Motivasi">Motivasi</option>
 </select>
 
-<label>Durasi</label>
+<label>Durasi (dipakai jika tidak ada voice-over terunggah)</label>
 <select id="duration">
 <option value="15">15 detik</option>
 <option value="30" selected>30 detik</option>
@@ -56,15 +59,21 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 
 <label>Ukuran video</label>
 <select id="ratio">
-<option value="v">Vertikal 9:16 (Shorts)</option>
-<option value="h">Horizontal 16:9</option>
+<option value="h">Horizontal 16:9 (YouTube)</option>
+<option value="v">Vertikal 9:16 (YouTube Shorts)</option>
 <option value="s">Kotak 1:1</option>
 </select>
 
+<label>File Voice-Over (MP3 / WAV / M4A — opsional)</label>
+<input id="voiceFile" type="file" accept="audio/*">
+<div id="voiceInfo" class="small">Belum ada file voice-over dipilih. Jika diunggah, durasi video & audio akan otomatis diselaraskan.</div>
+<audio id="voicePlayer" class="audio-preview" controls playsinline hidden></audio>
+
 <div class="actions">
 <button id="generate">✨ Buat Naskah dengan AI</button>
+<button id="autoRender" class="secondary">⚡ Render Otomatis (Gunakan Naskah / Voice-Over)</button>
 </div>
-<div id="status">Masukkan topik, lalu tekan tombol generator.</div>
+<div id="status">Masukkan topik lalu tekan Buat Naskah dengan AI, atau unggah voice-over lalu tekan Render Otomatis.</div>
 </section>
 
 <section class="card">
@@ -74,8 +83,9 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 </section>
 
 <section class="card">
-<h3>3. Pratinjau Animasi</h3>
-<canvas id="screen" width="720" height="1280"></canvas>
+<h3>3. Pratinjau & Render Video</h3>
+<canvas id="screen" width="1280" height="720"></canvas>
+<div id="renderBadge" class="badge">Format: Horizontal 16:9 (1280x720) · Durasi: 30.0d</div>
 
 <div class="actions">
 <button id="play">▶ Putar</button>
@@ -83,25 +93,26 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 <button id="speak" class="secondary">🔊 Dengarkan Narasi</button>
 </div>
 
-<label>Suara narator</label>
+<label>Suara narator (saat tombol Dengarkan Narasi ditekan)</label>
 <select id="voice">
 <option value="female">Suara default</option>
 <option value="male">Suara alternatif</option>
 </select>
 
-<label>Musik latar</label>
+<label>Musik latar saat render</label>
 <select id="music">
-<option value="on">Aktif</option>
+<option value="on">Aktif (volume halus di bawah voice-over)</option>
 <option value="off">Mati</option>
 </select>
 
 <div class="actions">
-<button id="record">● Rekam Video</button>
-<button id="downloadVideo" class="secondary" disabled>⬇ Download Video</button>
+<button id="record">● Render Video</button>
+<button id="downloadVideo" class="download-btn" disabled>⬇ Download Video Hasil Render</button>
+<button id="shareVideo" class="secondary" disabled>📤 Bagikan / Simpan (iPhone)</button>
 </div>
 
 <video id="result" controls playsinline hidden></video>
-<p class="small">Format video mengikuti dukungan browser. Jika MP4 tidak didukung, hasil rekaman dapat berupa WebM.</p>
+<p class="small">Catatan: Proses render di browser berjalan mengikuti durasi video agar animasi dan audio tersinkronisasi. Di iPhone Safari, jika unduhan otomatis tertahan, gunakan tombol <strong>Download Video Hasil Render</strong> atau <strong>Bagikan / Simpan (iPhone)</strong> lalu pilih <em>Save to Files</em>.</p>
 </section>
 
 <footer class="small">
@@ -124,6 +135,14 @@ const palettes=[
 ['#8c4be8','#2b1057']
 ];
 
+const fallbackMoonScenes=[
+{emoji:'🌕',text:'Pernahkah kamu berpikir, ternyata bulan menyimpan fakta yang mengejutkan.'},
+{emoji:'☀️',text:'Fakta pertama: bulan tidak menghasilkan cahaya sendiri, melainkan memantulkan sinar matahari.'},
+{emoji:'📏',text:'Fakta kedua: bulan perlahan menjauh dari bumi sekitar 3,8 sentimeter setiap tahun.'},
+{emoji:'👣',text:'Fakta ketiga: jejak kaki astronaut di bulan bertahan jutaan tahun tanpa angin dan hujan.'},
+{emoji:'🌌',text:'Ternyata bulan jauh lebih misterius daripada yang kita bayangkan.'}
+];
+
 let scenes=[];
 let duration=30;
 let playing=false;
@@ -133,9 +152,26 @@ let blob=null;
 let videoUrl=null;
 let audioCtx=null;
 let musicNodes=[];
+let voiceFile=null;
+let voiceObjectUrl=null;
+let voiceAudioBuffer=null;
 
 function status(message){
 $('status').textContent=message;
+}
+
+function getActiveDuration(){
+if(voiceAudioBuffer&&voiceAudioBuffer.duration>0){
+return Number(voiceAudioBuffer.duration.toFixed(2));
+}
+return Number($('duration').value)||30;
+}
+
+function updateBadge(){
+const ratio=$('ratio').value;
+const labelRatio=ratio==='h'?'Horizontal 16:9 (1280x720)':ratio==='s'?'Kotak 1:1 (900x900)':'Vertikal 9:16 (720x1280)';
+const dur=getActiveDuration();
+$('renderBadge').textContent=`Format: ${labelRatio} · Durasi: ${dur.toFixed(1)}d`;
 }
 
 function resizeCanvas(){
@@ -150,26 +186,28 @@ canvas.height=900;
 canvas.width=720;
 canvas.height=1280;
 }
+updateBadge();
 draw(0);
 }
 
 function draw(time){
 const w=canvas.width;
 const h=canvas.height;
+const activeDuration=getActiveDuration();
 
 if(!scenes.length){
 ctx.fillStyle='#10101b';
 ctx.fillRect(0,0,w,h);
 ctx.fillStyle='white';
 ctx.textAlign='center';
-ctx.font='bold 40px Arial';
+ctx.font=`bold ${Math.round(Math.min(w,h)*.045)}px Arial`;
 ctx.fillText('STUDIO ANIMASI AI',w/2,h/2);
 return;
 }
 
 const index=Math.min(
 scenes.length-1,
-Math.floor(time/(duration/scenes.length))
+Math.floor(Math.max(0,time)/(activeDuration/scenes.length))
 );
 
 const scene=scenes[index];
@@ -185,20 +223,21 @@ ctx.fillRect(0,0,w,h);
 ctx.textAlign='center';
 ctx.textBaseline='middle';
 
+const bob=Math.sin((time||0)*3)*Math.min(w,h)*.015;
 ctx.font=`${Math.min(w,h)*.17}px Arial`;
-ctx.fillText(scene.emoji||'✨',w/2,h*.35);
+ctx.fillText(scene.emoji||'✨',w/2,h*.34+bob);
 
 ctx.fillStyle='white';
-ctx.strokeStyle='rgba(0,0,0,.35)';
-ctx.lineWidth=5;
+ctx.strokeStyle='rgba(0,0,0,.45)';
+ctx.lineWidth=6;
 ctx.lineJoin='round';
 
-const words=scene.text.split(/\s+/);
+const words=(scene.text||'').split(/\s+/).filter(Boolean);
 const lines=[];
 let line='';
 const max=w*.82;
 
-ctx.font=`bold ${Math.min(w,h)*.065}px Arial`;
+ctx.font=`bold ${Math.min(w,h)*.058}px Arial`;
 
 words.forEach(word=>{
 const test=line?line+' '+word:word;
@@ -211,7 +250,7 @@ line=test;
 });
 if(line)lines.push(line);
 
-const lineHeight=Math.min(w,h)*.09;
+const lineHeight=Math.min(w,h)*.082;
 const startY=h*.58-(lines.length-1)*lineHeight/2;
 
 lines.forEach((text,i)=>{
@@ -219,14 +258,14 @@ ctx.strokeText(text,w/2,startY+i*lineHeight);
 ctx.fillText(text,w/2,startY+i*lineHeight);
 });
 
-ctx.font=`bold ${Math.min(w,h)*.025}px Arial`;
+ctx.font=`bold ${Math.min(w,h)*.024}px Arial`;
 ctx.fillText('STUDIO ANIMASI AI',w/2,h*.92);
 
 ctx.fillStyle='rgba(255,255,255,.3)';
 ctx.fillRect(0,h-7,w,7);
 
 ctx.fillStyle='white';
-ctx.fillRect(0,h-7,w*Math.min(1,time/duration),7);
+ctx.fillRect(0,h-7,w*Math.min(1,Math.max(0,time)/activeDuration),7);
 }
 
 function renderStoryboard(){
@@ -253,6 +292,44 @@ container.appendChild(div);
 });
 }
 
+async function handleVoiceUpload(event){
+const file=event.target.files&&event.target.files[0];
+voiceFile=file||null;
+voiceAudioBuffer=null;
+
+if(voiceObjectUrl){
+URL.revokeObjectURL(voiceObjectUrl);
+voiceObjectUrl=null;
+}
+
+if(!file){
+$('voicePlayer').hidden=true;
+$('voiceInfo').textContent='Belum ada file voice-over dipilih. Jika diunggah, durasi video & audio akan otomatis diselaraskan.';
+updateBadge();
+return;
+}
+
+voiceObjectUrl=URL.createObjectURL(file);
+$('voicePlayer').src=voiceObjectUrl;
+$('voicePlayer').hidden=false;
+$('voiceInfo').textContent='Memuat audio: '+file.name+'...';
+
+try{
+const arrayBuffer=await file.arrayBuffer();
+const tempCtx=new(window.AudioContext||window.webkitAudioContext)();
+voiceAudioBuffer=await tempCtx.decodeAudioData(arrayBuffer);
+await tempCtx.close();
+
+duration=getActiveDuration();
+$('voiceInfo').textContent=`Siap: ${file.name} (${duration.toFixed(1)} detik)`;
+updateBadge();
+status('Voice-over dimuat. Durasi video otomatis disesuaikan menjadi '+duration.toFixed(1)+' detik.');
+}catch(err){
+$('voiceInfo').textContent=`File dipilih: ${file.name} (durasi akan mengikuti pemutar audio saat render)`;
+updateBadge();
+}
+}
+
 async function generate(){
 const topic=$('idea').value.trim();
 
@@ -273,7 +350,7 @@ headers:{'Content-Type':'application/json'},
 body:JSON.stringify({
 topic,
 style:$('style').value,
-duration:$('duration').value
+duration:getActiveDuration()
 })
 });
 
@@ -297,7 +374,7 @@ if(!scenes.length){
 throw new Error('AI tidak menghasilkan adegan.');
 }
 
-duration=Number($('duration').value);
+duration=getActiveDuration();
 $('videoTitle').textContent=data.title||topic;
 
 renderStoryboard();
@@ -305,6 +382,7 @@ resizeCanvas();
 
 blob=null;
 $('downloadVideo').disabled=true;
+$('shareVideo').disabled=true;
 $('result').hidden=true;
 
 status('Berhasil! Gemini AI sudah membuat '+scenes.length+' adegan.');
@@ -315,9 +393,22 @@ $('generate').disabled=false;
 }
 }
 
+function ensureScenesForRender(){
+if(scenes.length)return;
+scenes=fallbackMoonScenes.map((s,i)=>({...s,colors:palettes[i%palettes.length]}));
+$('videoTitle').textContent=$('idea').value.trim()||'3 Fakta Mengejutkan Tentang Bulan';
+renderStoryboard();
+}
+
 function stop(){
 playing=false;
 cancelAnimationFrame(raf);
+if($('voicePlayer')&&!$('voicePlayer').hidden){
+try{
+$('voicePlayer').pause();
+$('voicePlayer').currentTime=0;
+}catch(e){}
+}
 if(audioCtx){
 musicNodes.forEach(node=>{
 try{node.stop()}catch(e){}
@@ -329,12 +420,12 @@ draw(0);
 
 function animate(){
 if(!playing)return;
-
+const activeDuration=getActiveDuration();
 const time=(performance.now()-started)/1000;
 
-if(time>=duration){
+if(time>=activeDuration){
 playing=false;
-draw(duration-.01);
+draw(activeDuration-.01);
 return;
 }
 
@@ -343,14 +434,14 @@ raf=requestAnimationFrame(animate);
 }
 
 function play(){
-if(!scenes.length){
-status('Buat naskah terlebih dahulu.');
-return;
-}
-
+ensureScenesForRender();
 stop();
 playing=true;
 started=performance.now();
+if(voiceObjectUrl&&$('voicePlayer')){
+$('voicePlayer').currentTime=0;
+$('voicePlayer').play().catch(()=>{});
+}
 animate();
 }
 
@@ -359,10 +450,7 @@ return scenes.map(scene=>scene.text).join('. ');
 }
 
 function speak(){
-if(!scenes.length){
-status('Buat naskah terlebih dahulu.');
-return;
-}
+ensureScenesForRender();
 
 if(!('speechSynthesis'in window)){
 status('Browser tidak mendukung fitur suara.');
@@ -381,26 +469,32 @@ voice.lang&&voice.lang.toLowerCase().startsWith('id')
 );
 
 if(idVoice)utterance.voice=idVoice;
-
-if($('voice').value==='male'){
-utterance.pitch=.8;
-}else{
-utterance.pitch=1.1;
-}
+utterance.pitch=$('voice').value==='male'?.8:1.1;
 
 speechSynthesis.speak(utterance);
 status('Narasi diputar melalui suara perangkat.');
 }
 
-async function startMusic(){
-if($('music').value==='off')return null;
-
+async function buildAudioStreamForRecording(){
 audioCtx=new(window.AudioContext||window.webkitAudioContext)();
 await audioCtx.resume();
 
 const destination=audioCtx.createMediaStreamDestination();
+
+if(voiceAudioBuffer){
+const voiceSource=audioCtx.createBufferSource();
+voiceSource.buffer=voiceAudioBuffer;
+const voiceGain=audioCtx.createGain();
+voiceGain.gain.value=1.0;
+voiceSource.connect(voiceGain);
+voiceGain.connect(destination);
+voiceSource.start(0);
+musicNodes.push(voiceSource);
+}
+
+if($('music').value==='on'){
 const master=audioCtx.createGain();
-master.gain.value=.045;
+master.gain.value=voiceAudioBuffer?0.025:0.05;
 master.connect(destination);
 
 [130.81,164.81,196].forEach((frequency,index)=>{
@@ -417,15 +511,13 @@ oscillator.start();
 
 musicNodes.push(oscillator);
 });
+}
 
 return destination.stream;
 }
 
 async function record(){
-if(!scenes.length){
-status('Buat naskah terlebih dahulu.');
-return;
-}
+ensureScenesForRender();
 
 if(!window.MediaRecorder||!canvas.captureStream){
 status('Browser tidak mendukung perekaman video.');
@@ -433,22 +525,29 @@ return;
 }
 
 $('record').disabled=true;
+$('autoRender').disabled=true;
 $('play').disabled=true;
-status('Sedang merekam video. Jangan tutup halaman.');
+
+const activeDuration=getActiveDuration();
+duration=activeDuration;
+updateBadge();
+status(`Sedang merender video (${activeDuration.toFixed(1)} detik). Jangan tutup halaman...`);
 
 try{
 const videoStream=canvas.captureStream(30);
-const musicStream=await startMusic();
+const mixedAudioStream=await buildAudioStreamForRecording();
 
 const tracks=[
 ...videoStream.getVideoTracks(),
-...(musicStream?musicStream.getAudioTracks():[])
+...(mixedAudioStream?mixedAudioStream.getAudioTracks():[])
 ];
 
 const stream=new MediaStream(tracks);
 
 const mime=[
+'video/mp4;codecs=avc1,mp4a.40.2',
 'video/mp4;codecs=avc1',
+'video/mp4',
 'video/webm;codecs=vp9,opus',
 'video/webm'
 ].find(type=>MediaRecorder.isTypeSupported(type))||'';
@@ -461,7 +560,7 @@ mime?{mimeType:mime,videoBitsPerSecond:4500000}:{}
 const chunks=[];
 
 recorder.ondataavailable=event=>{
-if(event.data.size)chunks.push(event.data);
+if(event.data&&event.data.size)chunks.push(event.data);
 };
 
 const finished=new Promise(resolve=>{
@@ -474,15 +573,17 @@ started=performance.now();
 
 await new Promise(resolve=>{
 function tick(){
-const time=(performance.now()-started)/1000;
+const elapsed=(performance.now()-started)/1000;
+const pct=Math.min(100,Math.round((elapsed/activeDuration)*100));
+status(`Sedang merender video... ${pct}% (${Math.min(elapsed,activeDuration).toFixed(1)}s / ${activeDuration.toFixed(1)}s)`);
 
-if(time>=duration){
-draw(duration-.01);
+if(elapsed>=activeDuration){
+draw(activeDuration-.01);
 resolve();
 return;
 }
 
-draw(time);
+draw(elapsed);
 requestAnimationFrame(tick);
 }
 tick();
@@ -491,69 +592,110 @@ tick();
 recorder.stop();
 await finished;
 
-stop();
+playing=false;
+cancelAnimationFrame(raf);
 
-blob=new Blob(chunks,{
-type:recorder.mimeType||'video/webm'
-});
+const finalType=recorder.mimeType||mime||'video/webm';
+blob=new Blob(chunks,{type:finalType});
 
 if(videoUrl)URL.revokeObjectURL(videoUrl);
-
 videoUrl=URL.createObjectURL(blob);
 
 $('result').src=videoUrl;
 $('result').hidden=false;
 $('downloadVideo').disabled=false;
+$('shareVideo').disabled=false;
 
-status('Video selesai direkam. Tekan Download Video.');
+status('Video selesai dirender! Tekan tombol Download Video Hasil Render.');
 
 }catch(error){
-status('Rekaman gagal: '+error.message);
+status('Render gagal: '+error.message);
 }finally{
 $('record').disabled=false;
+$('autoRender').disabled=false;
 $('play').disabled=false;
 
 if(audioCtx){
+try{
+musicNodes.forEach(node=>{try{node.stop()}catch(e){}});
 await audioCtx.close();
+}catch(e){}
 audioCtx=null;
 }
 musicNodes=[];
+draw(0);
 }
 }
 
-function downloadVideo(){
-if(!blob)return;
+function getOutputFilename(){
+const ratio=$('ratio').value;
+const ratioTag=ratio==='h'?'16x9':ratio==='s'?'1x1':'9x16';
+const extension=(blob&&blob.type.includes('mp4'))?'mp4':'webm';
+return `studio-animasi-${ratioTag}.${extension}`;
+}
 
-const extension=blob.type.includes('mp4')?'mp4':'webm';
-const filename='studio-animasi.'+extension;
-
-const file=new File([blob],filename,{
-type:blob.type
-});
-
-if(navigator.canShare&&navigator.canShare({files:[file]})){
-navigator.share({
-files:[file],
-title:'Video Studio Animasi AI'
-}).catch(()=>{});
+function triggerDirectDownload(){
+if(!blob||!videoUrl){
+status('Belum ada video hasil render untuk diunduh.');
 return;
 }
 
+const filename=getOutputFilename();
 const link=document.createElement('a');
 link.href=videoUrl;
 link.download=filename;
+link.rel='noopener';
 document.body.appendChild(link);
 link.click();
 link.remove();
+status(`Mengunduh ${filename}... Jika di iPhone belum tersimpan, tekan tombol Bagikan / Simpan (iPhone).`);
 }
 
+async function shareOrSaveIos(){
+if(!blob){
+status('Belum ada video hasil render.');
+return;
+}
+
+const filename=getOutputFilename();
+const file=new File([blob],filename,{type:blob.type||'video/mp4'});
+
+if(navigator.canShare&&navigator.canShare({files:[file]})){
+try{
+await navigator.share({
+files:[file],
+title:'Video Studio Animasi AI',
+text:filename
+});
+status('Menu bagikan/simpan dibuka. Pilih Save to Files atau Save Video.');
+return;
+}catch(err){
+if(err&&err.name==='AbortError')return;
+}
+}
+
+triggerDirectDownload();
+}
+
+async function autoRenderFlow(){
+const topic=$('idea').value.trim();
+if(topic&&!scenes.length){
+await generate();
+}
+await record();
+}
+
+$('voiceFile').addEventListener('change',handleVoiceUpload);
 $('generate').addEventListener('click',generate);
+$('autoRender').addEventListener('click',autoRenderFlow);
 $('ratio').addEventListener('change',resizeCanvas);
+$('duration').addEventListener('change',updateBadge);
 $('play').addEventListener('click',play);
 $('stop').addEventListener('click',stop);
 $('speak').addEventListener('click',speak);
 $('record').addEventListener('click',record);
-$('downloadVideo').addEventListener('click',downloadVideo);
+$('downloadVideo').addEventListener('click',triggerDirectDownload);
+$('shareVideo').addEventListener('click',shareOrSaveIos);
 
 resizeCanvas();
 })();
