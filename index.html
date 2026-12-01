@@ -33,7 +33,7 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 <body>
 <main>
 <h1>🎬 Studio Animasi AI</h1>
-<div class="sub">Buat naskah, generate voice-over ElevenLabs, dan render video otomatis (YouTube 16:9 & Shorts 9:16)</div>
+<div class="sub">Buat naskah, generate atau unggah voice-over, dan render video otomatis (YouTube 16:9 & Shorts 9:16)</div>
 
 <section class="card">
 <h3>1. Buat Video & Voice-Over</h3>
@@ -76,9 +76,9 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 <label>Voice ID ElevenLabs</label>
 <input id="voiceIdInput" value="21m00Tcm4TlvDq8ikWAM" placeholder="Masukkan Voice ID ElevenLabs">
 
-<label>Atau unggah file Voice-Over manual (MP3 / WAV / M4A)</label>
-<input id="voiceFile" type="file" accept="audio/*">
-<div id="voiceInfo" class="small">Belum ada voice-over aktif. Tekan Buat Voice-Over (ElevenLabs) setelah naskah siap atau unggah file audio.</div>
+<label>Atau unggah file Voice-Over manual (MP3 / WAV / M4A / AAC)</label>
+<input id="voiceFile" type="file" accept=".mp3,.wav,.m4a,.aac,audio/*">
+<div id="voiceInfo" class="small">Belum ada voice-over aktif. Jika file di iPhone tidak bisa dipilih, pindahkan ke folder "On My iPhone" di aplikasi Files.</div>
 <audio id="voicePlayer" class="audio-preview" controls playsinline hidden></audio>
 
 <div class="actions">
@@ -167,6 +167,7 @@ let audioCtx=null;
 let musicNodes=[];
 let voiceObjectUrl=null;
 let voiceAudioBuffer=null;
+let voiceElementDuration=0;
 
 function status(message){
 $('status').textContent=message;
@@ -175,6 +176,9 @@ $('status').textContent=message;
 function getActiveDuration(){
 if(voiceAudioBuffer&&voiceAudioBuffer.duration>0){
 return Number(voiceAudioBuffer.duration.toFixed(2));
+}
+if(voiceElementDuration>0){
+return Number(voiceElementDuration.toFixed(2));
 }
 return Number($('duration').value)||30;
 }
@@ -313,42 +317,83 @@ $('voiceIdInput').value=preset;
 
 async function applyAudioBlob(audioBlob,labelText){
 voiceAudioBuffer=null;
+voiceElementDuration=0;
+
 if(voiceObjectUrl){
 URL.revokeObjectURL(voiceObjectUrl);
 voiceObjectUrl=null;
 }
 
-voiceObjectUrl=URL.createObjectURL(audioBlob);
-$('voicePlayer').src=voiceObjectUrl;
-$('voicePlayer').hidden=false;
+const safeBlob=audioBlob.type
+?audioBlob
+:new Blob([audioBlob],{type:'audio/mpeg'});
+
+voiceObjectUrl=URL.createObjectURL(safeBlob);
+const player=$('voicePlayer');
+player.src=voiceObjectUrl;
+player.hidden=false;
+player.load();
+
 $('voiceInfo').textContent=`Memproses audio: ${labelText}...`;
 
 try{
-const arrayBuffer=await audioBlob.arrayBuffer();
+const arrayBuffer=await safeBlob.arrayBuffer();
 const tempCtx=new(window.AudioContext||window.webkitAudioContext)();
-voiceAudioBuffer=await tempCtx.decodeAudioData(arrayBuffer);
+voiceAudioBuffer=await tempCtx.decodeAudioData(arrayBuffer.slice(0));
 await tempCtx.close();
 
 duration=getActiveDuration();
 $('voiceInfo').textContent=`Aktif: ${labelText} (${duration.toFixed(1)} detik)`;
 updateBadge();
 status(`Voice-over siap (${duration.toFixed(1)} detik). Durasi video otomatis selaras.`);
+return;
 }catch(err){
-$('voiceInfo').textContent=`Audio dimuat: ${labelText} (akan diputar saat pratinjau/render)`;
-updateBadge();
+console.warn('decodeAudioData fallback ke elemen audio:',err);
 }
+
+await new Promise(resolve=>{
+const onLoaded=()=>{
+if(Number.isFinite(player.duration)&&player.duration>0){
+voiceElementDuration=player.duration;
+duration=getActiveDuration();
+$('voiceInfo').textContent=`Aktif: ${labelText} (${duration.toFixed(1)} detik)`;
+updateBadge();
+status(`Voice-over dimuat (${duration.toFixed(1)} detik).`);
+}else{
+$('voiceInfo').textContent=`Audio dimuat: ${labelText} (akan diputar saat render)`;
+}
+cleanup();
+resolve();
+};
+const onError=()=>{
+$('voiceInfo').textContent=`File dipilih: ${labelText} (jika tidak berbunyi, pindahkan file ke "On My iPhone" di aplikasi Files)`;
+cleanup();
+resolve();
+};
+const cleanup=()=>{
+player.removeEventListener('loadedmetadata',onLoaded);
+player.removeEventListener('error',onError);
+};
+player.addEventListener('loadedmetadata',onLoaded);
+player.addEventListener('error',onError);
+setTimeout(()=>{
+cleanup();
+resolve();
+},2500);
+});
 }
 
 async function handleVoiceUpload(event){
 const file=event.target.files&&event.target.files[0];
 if(!file){
 voiceAudioBuffer=null;
+voiceElementDuration=0;
 if(voiceObjectUrl){
 URL.revokeObjectURL(voiceObjectUrl);
 voiceObjectUrl=null;
 }
 $('voicePlayer').hidden=true;
-$('voiceInfo').textContent='Belum ada voice-over aktif. Tekan Buat Voice-Over (ElevenLabs) setelah naskah siap atau unggah file audio.';
+$('voiceInfo').textContent='Belum ada voice-over aktif. Jika file di iPhone tidak bisa dipilih, pindahkan ke folder "On My iPhone" di aplikasi Files.';
 updateBadge();
 return;
 }
@@ -556,11 +601,20 @@ voiceSource.connect(voiceGain);
 voiceGain.connect(destination);
 voiceSource.start(0);
 musicNodes.push(voiceSource);
+}else if(voiceObjectUrl&&$('voicePlayer')){
+const player=$('voicePlayer');
+player.currentTime=0;
+const mediaSource=audioCtx.createMediaElementSource(player);
+const voiceGain=audioCtx.createGain();
+voiceGain.gain.value=1.0;
+mediaSource.connect(voiceGain);
+voiceGain.connect(destination);
+await player.play().catch(()=>{});
 }
 
 if($('music').value==='on'){
 const master=audioCtx.createGain();
-master.gain.value=voiceAudioBuffer?0.025:0.05;
+master.gain.value=(voiceAudioBuffer||voiceObjectUrl)?0.025:0.05;
 master.connect(destination);
 
 [130.81,164.81,196].forEach((frequency,index)=>{
@@ -748,7 +802,7 @@ const topic=$('idea').value.trim();
 if(topic&&!scenes.length){
 await generate();
 }
-if(!voiceAudioBuffer){
+if(!voiceAudioBuffer&&!voiceObjectUrl){
 await generateTts();
 }
 await record();
