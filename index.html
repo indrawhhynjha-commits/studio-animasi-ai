@@ -34,7 +34,7 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 <body>
 <main>
 <h1>🎬 Studio Animasi AI</h1>
-<div class="sub">Animasi dinamis mengikuti topik Anda & voice-over AI kualitas natural ElevenLabs (16:9 & 9:16)</div>
+<div class="sub">Animasi dinamis mengikuti topik Anda & voice-over AI alami untuk video edukasi (16:9 & 9:16)</div>
 
 <section class="card">
 <h3>1. Topik Video & Voice-Over AI</h3>
@@ -74,9 +74,9 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 <option value="bersemangat">Hidup & Ekspresif (Kreator Konten)</option>
 </select>
 
-<label>Voice ID ElevenLabs (opsional, jika ELEVENLABS_API_KEY terpasang di Vercel)</label>
+<label>Voice ID ElevenLabs (opsional, jika ELEVENLABS_API_KEY terpasang di server)</label>
 <input id="voiceId" value="21m00Tcm4TlvDq8ikWAM" placeholder="Contoh: 21m00Tcm4TlvDq8ikWAM">
-<div class="small">Jika <strong>ELEVENLABS_API_KEY</strong> aktif di Vercel, suara memakai ElevenLabs asli (`eleven_multilingual_v2`). Jika tidak, otomatis memakai audio AI natural agar tetap terdengar seperti manusia.</div>
+<div class="small">Menghubungi <strong>/api/voiceover</strong> untuk membuat file audio yang ikut terekam ke video. Jika server audio sedang padat, narasi cadangan per tanda baca akan dibacakan otomatis saat diputar.</div>
 <audio id="voicePlayer" class="audio-preview" controls playsinline hidden></audio>
 </div>
 
@@ -118,11 +118,11 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 </div>
 
 <video id="result" controls playsinline hidden></video>
-<p class="small">Catatan: Tekan <strong>🎙 Buat Voice-Over AI</strong> terlebih dahulu agar audio suara manusia asli dibuat dan langsung terekam ke dalam file video hasil render. Di iPhone Safari, gunakan <strong>Download Video Hasil Render</strong> atau <strong>Bagikan / Simpan (iPhone)</strong> lalu pilih <em>Save to Files</em>.</p>
+<p class="small">Catatan: Jika audio dari <strong>🎙 Buat Voice-Over AI</strong> sudah berhasil dibuat, suaranya langsung menyatu di file video hasil render. Di iPhone Safari, gunakan <strong>Download Video Hasil Render</strong> atau <strong>Bagikan / Simpan (iPhone)</strong> lalu pilih <em>Save to Files</em>.</p>
 </section>
 
 <footer class="small">
-Studio Animasi AI · Animasi Dinamis Topik + Voice-Over AI Natural
+Studio Animasi AI · Animasi Dinamis Topik + Voice-Over AI Edukasi
 </footer>
 </main>
 
@@ -153,6 +153,8 @@ let voiceAudioBuffer=null;
 let lastGeneratedTopic='';
 let lastGeneratedStyle='';
 let renderVersion=1;
+let lastSpokenSceneIndex=-1;
+let fallbackSpeechSession=0;
 
 function status(message){
 $('status').textContent=message;
@@ -508,6 +510,81 @@ ctx.fillText(scene.emoji||'💡',w*0.5,h*0.23+Math.sin(t*2.4+index)*6);
 ctx.restore();
 }
 
+function splitByPunctuationWithPauses(text){
+const raw=(text||'').replace(/\s+/g,' ').trim();
+if(!raw)return [];
+const tokens=raw.match(/[^.!?…,:;]+[.!?…,:;]?/g)||[raw];
+const segments=[];
+tokens.forEach(token=>{
+const trimmed=token.trim();
+if(!trimmed)return;
+const lastChar=trimmed.slice(-1);
+let pauseMs=0;
+if(/[.!?…]/.test(lastChar))pauseMs=260;
+else if(/[,;:]/.test(lastChar))pauseMs=140;
+segments.push({phrase:trimmed,pauseMs});
+});
+return segments;
+}
+
+function speakFallbackWithPunctuationPauses(text){
+if(!text||!('speechSynthesis'in window))return;
+const segments=splitByPunctuationWithPauses(text);
+if(!segments.length)return;
+
+fallbackSpeechSession+=1;
+const sessionId=fallbackSpeechSession;
+
+try{
+speechSynthesis.cancel();
+}catch(_){}
+
+const style=$('voiceStyle').value;
+const voices=speechSynthesis.getVoices();
+const idVoices=voices.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('id'));
+const preferred=
+style==='tenang'
+?(idVoices.find(v=>/ardi|male|pria|id-id/i.test(v.name))||idVoices[0]||null)
+:(idVoices.find(v=>/damayanti|natural|google|indonesia/i.test(v.name))||idVoices[0]||null);
+
+let idx=0;
+
+function speakNextSegment(){
+if(!playing||sessionId!==fallbackSpeechSession||idx>=segments.length)return;
+const item=segments[idx++];
+try{
+const utter=new SpeechSynthesisUtterance(item.phrase);
+utter.lang='id-ID';
+utter.rate=style==='tenang'?0.91:style==='bersemangat'?1.01:0.95;
+utter.pitch=style==='tenang'?0.9:style==='bersemangat'?1.07:1.01;
+if(preferred)utter.voice=preferred;
+utter.onend=()=>{
+if(!playing||sessionId!==fallbackSpeechSession)return;
+if(item.pauseMs>0){
+setTimeout(speakNextSegment,item.pauseMs);
+}else{
+speakNextSegment();
+}
+};
+utter.onerror=()=>{
+if(playing&&sessionId===fallbackSpeechSession)speakNextSegment();
+};
+speechSynthesis.speak(utter);
+}catch(_){}
+}
+
+speakNextSegment();
+}
+
+function maybeSpeakFallbackScene(index,scene){
+if(!playing)return;
+if(voiceAudioBuffer)return;
+if(index!==lastSpokenSceneIndex){
+lastSpokenSceneIndex=index;
+speakFallbackWithPunctuationPauses(scene.text);
+}
+}
+
 function draw(time){
 const w=canvas.width;
 const h=canvas.height;
@@ -537,6 +614,7 @@ const sceneDur=activeDuration/scenes.length;
 const index=Math.min(scenes.length-1,Math.floor(t/sceneDur));
 const localT=t-index*sceneDur;
 const scene=scenes[index];
+maybeSpeakFallbackScene(index,scene);
 
 const paletteIndex=(index+renderVersion)%themeData.palettes.length;
 const colors=themeData.palettes[paletteIndex];
@@ -674,7 +752,7 @@ return false;
 const voiceStyle=$('voiceStyle').value;
 const voiceId=$('voiceId').value.trim()||'21m00Tcm4TlvDq8ikWAM';
 $('makeVoice').disabled=true;
-status('Sedang membuat voice-over AI suara natural...');
+status('Sedang membuat voice-over AI...');
 
 try{
 const response=await fetch('/api/voiceover',{
@@ -707,7 +785,7 @@ updateBadge();
 status(`Voice-over AI siap (${duration.toFixed(1)} detik) dan akan langsung terekam ke dalam video.`);
 return true;
 }catch(error){
-status('Gagal membuat voice-over AI: '+error.message);
+status('Server audio AI belum mengembalikan file suara ('+error.message+'). Narasi cadangan per tanda baca akan dibacakan otomatis saat diputar.');
 return false;
 }finally{
 $('makeVoice').disabled=false;
@@ -778,7 +856,12 @@ $('generate').disabled=false;
 
 function stop(){
 playing=false;
+lastSpokenSceneIndex=-1;
+fallbackSpeechSession+=1;
 cancelAnimationFrame(raf);
+try{
+if('speechSynthesis'in window)speechSynthesis.cancel();
+}catch(_){}
 if(audioCtx){
 activeAudioNodes.forEach(node=>{
 try{node.stop()}catch(e){}
@@ -795,6 +878,11 @@ const time=(performance.now()-started)/1000;
 
 if(time>=activeDuration){
 playing=false;
+lastSpokenSceneIndex=-1;
+fallbackSpeechSession+=1;
+try{
+if('speechSynthesis'in window)speechSynthesis.cancel();
+}catch(_){}
 draw(activeDuration-.01);
 return;
 }
@@ -805,11 +893,9 @@ raf=requestAnimationFrame(animate);
 
 async function play(){
 ensureScenesForRender();
-if(!voiceAudioBuffer){
-await generateVoiceOverAi();
-}
 stop();
 playing=true;
+lastSpokenSceneIndex=-1;
 started=performance.now();
 
 if(voiceAudioBuffer){
@@ -869,10 +955,6 @@ return destination.stream;
 async function record(){
 ensureScenesForRender();
 
-if(!voiceAudioBuffer){
-await generateVoiceOverAi();
-}
-
 if(!window.MediaRecorder||!canvas.captureStream){
 status('Browser tidak mendukung perekaman video.');
 return;
@@ -924,6 +1006,7 @@ recorder.onstop=resolve;
 
 recorder.start(350);
 playing=true;
+lastSpokenSceneIndex=-1;
 started=performance.now();
 let lastStatusTick=0;
 
@@ -954,7 +1037,12 @@ recorder.stop();
 await finished;
 
 playing=false;
+lastSpokenSceneIndex=-1;
+fallbackSpeechSession+=1;
 cancelAnimationFrame(raf);
+try{
+if('speechSynthesis'in window)speechSynthesis.cancel();
+}catch(_){}
 
 const finalType=recorder.mimeType||mime||'video/webm';
 blob=new Blob(chunks,{type:finalType});
@@ -1085,6 +1173,10 @@ $('stop').addEventListener('click',stop);
 $('record').addEventListener('click',record);
 $('downloadVideo').addEventListener('click',triggerDirectDownload);
 $('shareVideo').addEventListener('click',shareOrSaveIos);
+
+if('speechSynthesis'in window){
+speechSynthesis.onvoiceschanged=()=>{};
+}
 
 resizeCanvas();
 })();
