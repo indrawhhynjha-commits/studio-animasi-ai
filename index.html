@@ -18,6 +18,7 @@ button{padding:13px 16px;border:0;border-radius:9px;background:#7657ed;color:whi
 button:disabled{opacity:.5;cursor:not-allowed}
 .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
 .secondary{background:#34344a}
+.tts-btn{background:#0284c7}
 .download-btn{background:#16a34a}
 #status{color:#c8baff;font-size:14px;line-height:1.5;margin-top:12px}
 .scene{background:#292940;padding:13px;border-radius:10px;margin:10px 0}
@@ -32,10 +33,10 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 <body>
 <main>
 <h1>🎬 Studio Animasi AI</h1>
-<div class="sub">Buat naskah, unggah voice-over, dan render video otomatis (YouTube 16:9 & Shorts 9:16)</div>
+<div class="sub">Buat naskah, generate voice-over ElevenLabs, dan render video otomatis (YouTube 16:9 & Shorts 9:16)</div>
 
 <section class="card">
-<h3>1. Buat Video & Unggah Voice-Over</h3>
+<h3>1. Buat Video & Voice-Over</h3>
 
 <label>Topik video</label>
 <input id="idea" placeholder="Contoh: Fakta mengejutkan tentang Bulan">
@@ -50,7 +51,7 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 <option value="Motivasi">Motivasi</option>
 </select>
 
-<label>Durasi (dipakai jika tidak ada voice-over terunggah)</label>
+<label>Durasi (dipakai jika belum ada voice-over)</label>
 <select id="duration">
 <option value="15">15 detik</option>
 <option value="30" selected>30 detik</option>
@@ -64,16 +65,28 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 <option value="s">Kotak 1:1</option>
 </select>
 
-<label>File Voice-Over (MP3 / WAV / M4A — opsional)</label>
+<label>Preset Suara ElevenLabs</label>
+<select id="voicePreset">
+<option value="21m00Tcm4TlvDq8ikWAM">Rachel — Default ElevenLabs (21m00Tcm4TlvDq8ikWAM)</option>
+<option value="pNInz6obpgDQGcFmaJgB">Adam — Tegas & Jelas (pNInz6obpgDQGcFmaJgB)</option>
+<option value="EXAVITQu4vr4xnSDxMaL">Bella — Hangat & Edukatif (EXAVITQu4vr4xnSDxMaL)</option>
+<option value="custom">Custom Voice ID (isi di kolom bawah)</option>
+</select>
+
+<label>Voice ID ElevenLabs</label>
+<input id="voiceIdInput" value="21m00Tcm4TlvDq8ikWAM" placeholder="Masukkan Voice ID ElevenLabs">
+
+<label>Atau unggah file Voice-Over manual (MP3 / WAV / M4A)</label>
 <input id="voiceFile" type="file" accept="audio/*">
-<div id="voiceInfo" class="small">Belum ada file voice-over dipilih. Jika diunggah, durasi video & audio akan otomatis diselaraskan.</div>
+<div id="voiceInfo" class="small">Belum ada voice-over aktif. Tekan Buat Voice-Over (ElevenLabs) setelah naskah siap atau unggah file audio.</div>
 <audio id="voicePlayer" class="audio-preview" controls playsinline hidden></audio>
 
 <div class="actions">
 <button id="generate">✨ Buat Naskah dengan AI</button>
-<button id="autoRender" class="secondary">⚡ Render Otomatis (Gunakan Naskah / Voice-Over)</button>
+<button id="makeTts" class="tts-btn">🎙 Buat Voice-Over (ElevenLabs)</button>
+<button id="autoRender" class="secondary">⚡ Render Otomatis</button>
 </div>
-<div id="status">Masukkan topik lalu tekan Buat Naskah dengan AI, atau unggah voice-over lalu tekan Render Otomatis.</div>
+<div id="status">Masukkan topik lalu tekan Buat Naskah dengan AI, atau buat/unggah voice-over lalu render video.</div>
 </section>
 
 <section class="card">
@@ -90,10 +103,10 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 <div class="actions">
 <button id="play">▶ Putar</button>
 <button id="stop" class="secondary">■ Berhenti</button>
-<button id="speak" class="secondary">🔊 Dengarkan Narasi</button>
+<button id="speak" class="secondary">🔊 Dengarkan Narasi Perangkat</button>
 </div>
 
-<label>Suara narator (saat tombol Dengarkan Narasi ditekan)</label>
+<label>Suara narator perangkat (tombol Dengarkan Narasi Perangkat)</label>
 <select id="voice">
 <option value="female">Suara default</option>
 <option value="male">Suara alternatif</option>
@@ -112,11 +125,11 @@ video{width:100%;margin-top:12px;border-radius:12px;background:#000}
 </div>
 
 <video id="result" controls playsinline hidden></video>
-<p class="small">Catatan: Proses render di browser berjalan mengikuti durasi video agar animasi dan audio tersinkronisasi. Di iPhone Safari, jika unduhan otomatis tertahan, gunakan tombol <strong>Download Video Hasil Render</strong> atau <strong>Bagikan / Simpan (iPhone)</strong> lalu pilih <em>Save to Files</em>.</p>
+<p class="small">Catatan: Proses render di browser berjalan mengikuti durasi video agar animasi dan audio tersinkronisasi. Di iPhone Safari, gunakan <strong>Download Video Hasil Render</strong> atau <strong>Bagikan / Simpan (iPhone)</strong> lalu pilih <em>Save to Files</em>.</p>
 </section>
 
 <footer class="small">
-Studio Animasi AI · Versi Gemini
+Studio Animasi AI · Versi Gemini + ElevenLabs
 </footer>
 </main>
 
@@ -152,7 +165,6 @@ let blob=null;
 let videoUrl=null;
 let audioCtx=null;
 let musicNodes=[];
-let voiceFile=null;
 let voiceObjectUrl=null;
 let voiceAudioBuffer=null;
 
@@ -292,41 +304,106 @@ container.appendChild(div);
 });
 }
 
-async function handleVoiceUpload(event){
-const file=event.target.files&&event.target.files[0];
-voiceFile=file||null;
-voiceAudioBuffer=null;
+function syncVoicePreset(){
+const preset=$('voicePreset').value;
+if(preset!=='custom'){
+$('voiceIdInput').value=preset;
+}
+}
 
+async function applyAudioBlob(audioBlob,labelText){
+voiceAudioBuffer=null;
 if(voiceObjectUrl){
 URL.revokeObjectURL(voiceObjectUrl);
 voiceObjectUrl=null;
 }
 
-if(!file){
-$('voicePlayer').hidden=true;
-$('voiceInfo').textContent='Belum ada file voice-over dipilih. Jika diunggah, durasi video & audio akan otomatis diselaraskan.';
-updateBadge();
-return;
-}
-
-voiceObjectUrl=URL.createObjectURL(file);
+voiceObjectUrl=URL.createObjectURL(audioBlob);
 $('voicePlayer').src=voiceObjectUrl;
 $('voicePlayer').hidden=false;
-$('voiceInfo').textContent='Memuat audio: '+file.name+'...';
+$('voiceInfo').textContent=`Memproses audio: ${labelText}...`;
 
 try{
-const arrayBuffer=await file.arrayBuffer();
+const arrayBuffer=await audioBlob.arrayBuffer();
 const tempCtx=new(window.AudioContext||window.webkitAudioContext)();
 voiceAudioBuffer=await tempCtx.decodeAudioData(arrayBuffer);
 await tempCtx.close();
 
 duration=getActiveDuration();
-$('voiceInfo').textContent=`Siap: ${file.name} (${duration.toFixed(1)} detik)`;
+$('voiceInfo').textContent=`Aktif: ${labelText} (${duration.toFixed(1)} detik)`;
 updateBadge();
-status('Voice-over dimuat. Durasi video otomatis disesuaikan menjadi '+duration.toFixed(1)+' detik.');
+status(`Voice-over siap (${duration.toFixed(1)} detik). Durasi video otomatis selaras.`);
 }catch(err){
-$('voiceInfo').textContent=`File dipilih: ${file.name} (durasi akan mengikuti pemutar audio saat render)`;
+$('voiceInfo').textContent=`Audio dimuat: ${labelText} (akan diputar saat pratinjau/render)`;
 updateBadge();
+}
+}
+
+async function handleVoiceUpload(event){
+const file=event.target.files&&event.target.files[0];
+if(!file){
+voiceAudioBuffer=null;
+if(voiceObjectUrl){
+URL.revokeObjectURL(voiceObjectUrl);
+voiceObjectUrl=null;
+}
+$('voicePlayer').hidden=true;
+$('voiceInfo').textContent='Belum ada voice-over aktif. Tekan Buat Voice-Over (ElevenLabs) setelah naskah siap atau unggah file audio.';
+updateBadge();
+return;
+}
+
+await applyAudioBlob(file,file.name);
+}
+
+function ensureScenesForRender(){
+if(scenes.length)return;
+scenes=fallbackMoonScenes.map((s,i)=>({...s,colors:palettes[i%palettes.length]}));
+$('videoTitle').textContent=$('idea').value.trim()||'3 Fakta Mengejutkan Tentang Bulan';
+renderStoryboard();
+}
+
+function narrationText(){
+return scenes.map(scene=>scene.text).join('. ').trim();
+}
+
+async function generateTts(){
+ensureScenesForRender();
+const text=narrationText();
+if(!text){
+status('Teks narasi masih kosong.');
+return;
+}
+
+const voiceId=$('voiceIdInput').value.trim()||'21m00Tcm4TlvDq8ikWAM';
+const style=$('style').value;
+
+$('makeTts').disabled=true;
+status('ElevenLabs sedang membuat suara voice-over...');
+
+try{
+const response=await fetch('/api/tts',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({text,voiceId,style})
+});
+
+if(!response.ok){
+let errMsg='ElevenLabs gagal membuat suara.';
+try{
+const errData=await response.json();
+if(errData&&errData.error)errMsg=errData.error;
+}catch(_){}
+throw new Error(errMsg);
+}
+
+const audioBlob=await response.blob();
+await applyAudioBlob(audioBlob,'ElevenLabs TTS');
+status('Voice-over ElevenLabs berhasil dibuat dan siap dipakai render video.');
+}catch(error){
+status('Gagal membuat voice-over: '+error.message);
+}finally{
+$('makeTts').disabled=false;
 }
 }
 
@@ -393,13 +470,6 @@ $('generate').disabled=false;
 }
 }
 
-function ensureScenesForRender(){
-if(scenes.length)return;
-scenes=fallbackMoonScenes.map((s,i)=>({...s,colors:palettes[i%palettes.length]}));
-$('videoTitle').textContent=$('idea').value.trim()||'3 Fakta Mengejutkan Tentang Bulan';
-renderStoryboard();
-}
-
 function stop(){
 playing=false;
 cancelAnimationFrame(raf);
@@ -443,10 +513,6 @@ $('voicePlayer').currentTime=0;
 $('voicePlayer').play().catch(()=>{});
 }
 animate();
-}
-
-function narrationText(){
-return scenes.map(scene=>scene.text).join('. ');
 }
 
 function speak(){
@@ -682,11 +748,16 @@ const topic=$('idea').value.trim();
 if(topic&&!scenes.length){
 await generate();
 }
+if(!voiceAudioBuffer){
+await generateTts();
+}
 await record();
 }
 
+$('voicePreset').addEventListener('change',syncVoicePreset);
 $('voiceFile').addEventListener('change',handleVoiceUpload);
 $('generate').addEventListener('click',generate);
+$('makeTts').addEventListener('click',generateTts);
 $('autoRender').addEventListener('click',autoRenderFlow);
 $('ratio').addEventListener('change',resizeCanvas);
 $('duration').addEventListener('change',updateBadge);
