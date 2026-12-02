@@ -12,52 +12,59 @@ function sanitizeText(value, fallback = "") {
 function normalizeScenes(rawScenes) {
   if (!Array.isArray(rawScenes)) return [];
 
-  return rawScenes.slice(0, 12).map((scene) => {
+  return rawScenes.slice(0, 12).map((scene, index) => {
     const objects = Array.isArray(scene?.objects)
-      ? scene.objects
-          .map((item) => {
-            if (typeof item === "string") return sanitizeText(item);
-            return sanitizeText(item?.name || "");
-          })
-          .filter(Boolean)
-          .slice(0, 6)
+      ? scene.objects.map((item) => {
+          if (typeof item === "string") return sanitizeText(item);
+          return sanitizeText(item?.name || "");
+        }).filter(Boolean).slice(0, 8)
       : [];
 
     return {
+      id: index + 1,
       text: sanitizeText(scene?.text || scene?.narration || ""),
-      emoji: sanitizeText(scene?.emoji || "✨") || "✨",
+      emoji: sanitizeText(scene?.emoji || "✨"),
       actor: sanitizeText(scene?.actor || "Tidak ada aktor"),
+      actorId: sanitizeText(scene?.actorId || "main_character"),
+      dialogue: sanitizeText(scene?.dialogue || ""),
       action: sanitizeText(scene?.action || "Bergerak secara alami"),
       expression: sanitizeText(scene?.expression || "Ekspresi natural"),
+      gesture: sanitizeText(scene?.gesture || ""),
       objects,
       visual: sanitizeText(scene?.visual || ""),
+      background: sanitizeText(scene?.background || ""),
       camera: sanitizeText(scene?.camera || "Slow zoom"),
+      shot: sanitizeText(scene?.shot || "Medium shot"),
+      movement: sanitizeText(scene?.movement || ""),
+      transition: sanitizeText(scene?.transition || "Smooth dissolve"),
+      lighting: sanitizeText(scene?.lighting || "Soft cinematic lighting"),
+      effects: Array.isArray(scene?.effects)
+        ? scene.effects.map(x => sanitizeText(x)).filter(Boolean).slice(0, 5)
+        : [],
       mood: sanitizeText(scene?.mood || "Edukasi"),
       duration: Number.isFinite(Number(scene?.duration))
-        ? Math.max(1, Number(scene.duration))
+        ? Math.max(1, Math.min(20, Number(scene.duration)))
         : 0
     };
-  }).filter((scene) => scene.text.length > 0);
+  }).filter(scene => scene.text.length > 0);
 }
 
 function parseJsonSafely(rawText) {
   if (typeof rawText !== "string") return null;
 
-  const trimmed = rawText.trim();
-  const strippedFence = trimmed
+  const cleaned = rawText.trim()
     .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
+    .replace(/\s*```$/i, "");
 
   try {
-    return JSON.parse(strippedFence);
+    return JSON.parse(cleaned);
   } catch {
-    const start = strippedFence.indexOf("{");
-    const end = strippedFence.lastIndexOf("}");
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
 
-    if (start !== -1 && end > start) {
+    if (start >= 0 && end > start) {
       try {
-        return JSON.parse(strippedFence.slice(start, end + 1));
+        return JSON.parse(cleaned.slice(start, end + 1));
       } catch {
         return null;
       }
@@ -67,14 +74,14 @@ function parseJsonSafely(rawText) {
 }
 
 function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 async function callGeminiModel(model, apiKey, prompt) {
   const endpoint =
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
-  let lastError = null;
+  let lastError = "Gemini gagal membuat storyboard.";
   let lastStatus = 502;
 
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -108,15 +115,13 @@ async function callGeminiModel(model, apiKey, prompt) {
       }
 
       lastStatus = response.status;
-      const message =
-        data?.error?.message || "Gemini gagal membuat storyboard.";
-
-      lastError = new Error(message);
+      lastError = data?.error?.message ||
+        "Gemini gagal membuat storyboard.";
 
       const retryable =
         response.status === 429 ||
         response.status === 503 ||
-        /high demand|overloaded|unavailable|quota/i.test(message);
+        /overloaded|unavailable|quota|high demand/i.test(lastError);
 
       if (retryable && attempt < 2) {
         await sleep(1200 * attempt);
@@ -125,16 +130,16 @@ async function callGeminiModel(model, apiKey, prompt) {
 
       return {
         ok: false,
-        error: message,
-        status: response.status
+        error: lastError,
+        status: lastStatus
       };
-    } catch (error) {
-      lastError = error;
 
-      if (error?.name === "AbortError") {
-        lastStatus = 504;
-        lastError = new Error("Gemini melewati batas waktu. Coba lagi.");
-      }
+    } catch (error) {
+      lastError = error?.name === "AbortError"
+        ? "Gemini melewati batas waktu. Coba lagi."
+        : error.message;
+
+      lastStatus = error?.name === "AbortError" ? 504 : 502;
 
       if (attempt < 2) {
         await sleep(1000 * attempt);
@@ -143,9 +148,10 @@ async function callGeminiModel(model, apiKey, prompt) {
 
       return {
         ok: false,
-        error: lastError.message,
+        error: lastError,
         status: lastStatus
       };
+
     } finally {
       clearTimeout(timeoutId);
     }
@@ -153,7 +159,7 @@ async function callGeminiModel(model, apiKey, prompt) {
 
   return {
     ok: false,
-    error: lastError?.message || "Gemini gagal membuat storyboard.",
+    error: lastError,
     status: lastStatus
   };
 }
@@ -179,7 +185,8 @@ export default async function handler(req, res) {
       : (req.body || {});
 
     const topic = sanitizeText(body.topic);
-    const style = sanitizeText(body.style, "Fakta seru") || "Fakta seru";
+    const style = sanitizeText(body.style, "mixed") || "mixed";
+
     const variationSeed = sanitizeText(body.variationSeed) ||
       `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -196,7 +203,7 @@ export default async function handler(req, res) {
 
     if (topic.length > 300) {
       return res.status(400).json({
-        error: "Topik video terlalu panjang (maksimal 300 karakter)."
+        error: "Topik video maksimal 300 karakter."
       });
     }
 
@@ -206,96 +213,160 @@ export default async function handler(req, res) {
       "9 sampai 12";
 
     const prompt = `
-Kamu adalah sutradara animasi edukasi profesional, penulis naskah,
-dan storyboard artist.
+Kamu adalah sutradara film animasi edukasi profesional,
+3D animation director, motion designer, dan storyboard artist.
 
-Buat storyboard animasi edukasi berbahasa Indonesia.
+Buat storyboard animasi edukasi berkualitas tinggi dalam bahasa Indonesia.
 
 TOPIK: ${topic}
 GAYA VISUAL: ${style}
-DURASI: ${duration} detik
-KODE VARIASI: ${variationSeed}
+DURASI VIDEO: ${duration} detik
+VARIASI: ${variationSeed}
 
-TUJUAN:
-Buat video yang terasa seperti film animasi edukasi profesional.
-Bukan slideshow, bukan kumpulan emoji, dan bukan gambar diam.
+KONSEP VISUAL:
+Gunakan gaya HYBRID MIXED:
+- Karakter animasi 3D.
+- Objek 3D yang sesuai topik.
+- Motion graphics modern.
+- Efek visual sinematik.
+- Lingkungan dan latar yang detail.
+- Perpaduan elemen 2D dan 3D.
 
-JUMLAH ADEGAN:
-Buat ${recommendedScenes} adegan yang memiliki alur pembuka,
-penjelasan, contoh visual, dan penutup.
+JANGAN membuat slideshow.
+JANGAN hanya menggunakan emoji.
+JANGAN membuat semua adegan terlihat sama.
 
-ATURAN NARASI:
-1. Gunakan bahasa Indonesia yang alami dan menarik.
-2. Setiap adegan memiliki narasi pendek yang bisa dibacakan.
-3. Narasi seluruh adegan harus sesuai durasi video.
-4. Jangan mengulang fakta atau kalimat yang sama.
+STRUKTUR CERITA:
+Buat ${recommendedScenes} adegan.
+Susun alur menjadi:
+1. Pembuka yang menarik perhatian.
+2. Pengenalan topik.
+3. Penjelasan fakta utama.
+4. Contoh visual dan interaksi objek.
+5. Kesimpulan yang mudah dipahami.
+6. Penutup yang berkesan.
 
-ATURAN AKTOR:
-1. Pilih aktor yang cocok dengan topik.
-2. Aktor dapat berupa manusia animasi, ilmuwan, guru,
-   anak-anak, astronaut, hewan, atau karakter lain yang relevan.
-3. Aktor harus memiliki tindakan yang jelas.
-4. Berikan ekspresi wajah dan gerakan tubuh yang alami.
-5. Jika aktor berbicara, arahkan mulutnya untuk bergerak
-   mengikuti dialog atau narasi.
-6. Pertahankan identitas dan penampilan aktor secara konsisten
-   di seluruh adegan.
+KARAKTER:
+- Buat karakter utama dengan identitas konsisten.
+- Berikan nama dan deskripsi penampilan.
+- Gunakan actorId yang sama jika karakter muncul kembali.
+- Karakter dapat berupa manusia, hewan, atau makhluk animasi.
+- Berikan ekspresi wajah yang spesifik.
+- Tentukan gerakan tangan, kepala, tubuh, dan mata.
+- Sertakan dialog jika sesuai.
+- Karakter yang berbicara harus memiliki arahan gerakan mulut.
 
-ATURAN OBJEK:
-1. Tampilkan benda yang benar-benar berkaitan dengan topik.
-2. Gunakan objek spesifik, bukan objek generik.
-3. Contoh topik Bulan: Bulan, Bumi, Matahari, kawah,
-   permukaan Bulan, dan astronaut.
-4. Contoh topik cuaca: awan, tetesan hujan, petir,
-   matahari, termometer, dan angin.
-5. Jangan menampilkan objek yang tidak relevan.
-6. Objek harus memiliki fungsi visual dalam menjelaskan fakta.
+OBJEK:
+- Gunakan objek nyata yang relevan dengan topik.
+- Berikan nama objek secara spesifik.
+- Objek harus memiliki fungsi dalam cerita.
+- Karakter boleh menyentuh, menunjuk, memegang,
+  membuka, atau berinteraksi dengan objek.
+- Hindari objek dekoratif yang tidak relevan.
 
-ATURAN GERAK:
-1. Setiap adegan harus memiliki gerakan yang jelas.
-2. Gunakan gerakan berjalan, menunjuk, melambaikan tangan,
-   menoleh, melompat, berputar, atau gerakan sesuai objek.
-3. Objek dapat bergerak secara alami.
-4. Gunakan kamera zoom, pan, tracking, atau close-up
-   secara bervariasi.
-5. Hindari gerakan yang terlalu cepat dan kaku.
-6. Hindari komposisi yang sama pada semua adegan.
+ANIMASI:
+Setiap adegan harus memiliki gerakan.
+Gunakan gerakan seperti:
+- Walk cycle.
+- Head turn.
+- Hand gestures.
+- Jumping.
+- Floating.
+- Rotation.
+- Object interaction.
+- Facial expression changes.
+- Talking animation.
 
-ATURAN VISUAL:
-1. Deskripsikan tampilan adegan secara spesifik.
-2. Gunakan objek yang dapat dikenali secara visual.
-3. Utamakan gaya animasi 3D berkualitas tinggi.
-4. Gunakan pencahayaan dan latar yang sesuai.
-5. Jangan hanya mendeskripsikan teks atau simbol.
+KAMERA:
+Variasikan:
+- Wide shot.
+- Medium shot.
+- Close-up.
+- Extreme close-up.
+- Tracking shot.
+- Dolly zoom.
+- Pan.
+- Tilt.
+- Orbit camera.
 
-FORMAT:
-Jawab HANYA dengan JSON valid.
-Jangan gunakan markdown atau teks tambahan.
+TRANSISI:
+Gunakan transisi berbeda sesuai kebutuhan:
+- Smooth dissolve.
+- Camera movement transition.
+- Object wipe.
+- Zoom transition.
+- Motion blur transition.
+- Light transition.
 
-Struktur JSON:
+PENCAHAYAAN:
+Gunakan pencahayaan sinematik yang sesuai suasana.
+Deskripsikan warna, arah, dan karakter cahaya.
+
+NARASI:
+- Gunakan bahasa Indonesia alami.
+- Buat kalimat menarik dan mudah dipahami.
+- Jangan mengulang informasi.
+- Sesuaikan panjang narasi dengan durasi.
+- Narasi setiap adegan harus bisa dibacakan dengan nyaman.
+- Total durasi adegan harus mendekati ${duration} detik.
+
+ATURAN PENTING:
+Setiap adegan harus memiliki komposisi visual berbeda.
+Karakter harus konsisten.
+Objek harus relevan.
+Gerakan harus spesifik dan dapat diterjemahkan ke animasi.
+Jangan hanya menulis "bergerak secara alami".
+
+OUTPUT:
+HANYA JSON VALID.
+Tanpa markdown.
+Tanpa penjelasan tambahan.
+
+FORMAT JSON:
+
 {
   "title": "Judul video",
+  "visualStyle": "mixed",
+  "characterBible": [
+    {
+      "id": "main_character",
+      "name": "Nama karakter",
+      "appearance": "Deskripsi fisik karakter",
+      "clothing": "Deskripsi pakaian",
+      "personality": "Kepribadian"
+    }
+  ],
   "scenes": [
     {
       "text": "Narasi adegan",
       "emoji": "🌙",
       "actor": "Deskripsi karakter",
-      "action": "Gerakan karakter",
+      "actorId": "main_character",
+      "dialogue": "Dialog karakter jika ada",
+      "action": "Aksi utama karakter",
       "expression": "Ekspresi wajah",
+      "gesture": "Gerakan tangan dan tubuh",
       "objects": [
-        "Objek visual pertama",
-        "Objek visual kedua"
+        "Objek pertama",
+        "Objek kedua"
       ],
       "visual": "Deskripsi lengkap tampilan adegan",
+      "background": "Deskripsi lingkungan",
       "camera": "Gerakan kamera",
+      "shot": "Close-up atau medium shot",
+      "movement": "Gerakan animasi detail",
+      "transition": "Transisi ke adegan berikutnya",
+      "lighting": "Pencahayaan",
+      "effects": [
+        "Efek visual"
+      ],
       "mood": "Suasana adegan",
       "duration": 4
     }
   ]
 }
 
-Pastikan setiap adegan memiliki detail yang berbeda dan sesuai
-dengan perkembangan cerita.
+Pastikan JSON valid dan seluruh adegan memiliki detail lengkap.
 `.trim();
 
     let result = null;
@@ -306,18 +377,19 @@ dengan perkembangan cerita.
     }
 
     if (!result || !result.ok) {
-      const status = result?.status >= 400 && result.status < 600
-        ? result.status
-        : 502;
-
-      return res.status(status).json({
-        error: result?.error || "Gemini gagal membuat storyboard."
+      return res.status(
+        result?.status >= 400 && result.status < 600
+          ? result.status
+          : 502
+      ).json({
+        error: result?.error ||
+          "Gemini gagal membuat storyboard."
       });
     }
 
     if (!result.output) {
       return res.status(502).json({
-        error: "Gemini tidak mengembalikan isi storyboard."
+        error: "Gemini tidak mengembalikan storyboard."
       });
     }
 
@@ -326,16 +398,28 @@ dengan perkembangan cerita.
 
     if (!parsed || scenes.length === 0) {
       return res.status(502).json({
-        error: "Format storyboard dari AI tidak valid atau kosong."
+        error: "Format storyboard AI tidak valid atau kosong."
       });
     }
 
     const title = sanitizeText(parsed.title, topic) || topic;
 
+    const characterBible = Array.isArray(parsed.characterBible)
+      ? parsed.characterBible.slice(0, 8).map(character => ({
+          id: sanitizeText(character?.id || "character"),
+          name: sanitizeText(character?.name || "Karakter"),
+          appearance: sanitizeText(character?.appearance || ""),
+          clothing: sanitizeText(character?.clothing || ""),
+          personality: sanitizeText(character?.personality || "")
+        }))
+      : [];
+
     res.setHeader("Cache-Control", "no-store");
 
     return res.status(200).json({
       title,
+      visualStyle: sanitizeText(parsed.visualStyle || "mixed"),
+      characterBible,
       scenes,
       duration,
       style
@@ -345,7 +429,7 @@ dengan perkembangan cerita.
     console.error("Generate error:", error);
 
     return res.status(500).json({
-      error: "Terjadi kesalahan pada server saat membuat storyboard."
+      error: "Terjadi kesalahan saat membuat storyboard."
     });
   }
 }
