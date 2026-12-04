@@ -130,11 +130,17 @@ video,audio{width:100%;margin-top:12px;border-radius:10px}
 <option value="printable">Printable Worksheet</option>
 </select>
 
-<label>Target pembeli</label>
-<input id="prodAudience" value="Pemula dan Pelaku UMKM">
+<label>Mesin AI</label>
+<select id="prodProvider">
+<option value="gemini">Gemini</option>
+<option value="openai">ChatGPT (OpenAI)</option>
+</select>
 
 <label>Gaya bahasa</label>
 <input id="prodTone" value="Praktis dan mudah dipahami">
+
+<label>Target pembeli</label>
+<input id="prodAudience" value="Pemula dan Pelaku UMKM">
 
 <div class="actions">
 <button id="generateProductBtn">✨ Buat Produk Digital</button>
@@ -182,7 +188,7 @@ video,audio{width:100%;margin-top:12px;border-radius:10px}
 <h3>1. Buat Video Edukasi</h3>
 
 <label>Topik video</label>
-<input id="idea" placeholder="Contoh: Bagaimana Bulan mengelilingi Bumi?">
+<input id="idea" placeholder="Contoh: Bagaimana Bulan melelilingi Bumi?">
 
 <label>Gaya video</label>
 <select id="style">
@@ -344,7 +350,6 @@ function updateArchiveView(){
 function updateDashboardStats(){
  document.getElementById('statProductsCount').textContent = sessionProducts.length;
  if(sessionProducts.length > 0){
-  document.getElementById('recentActivity.innerHTML') = `Berhasil membuat produk "${sessionProducts[0].title}" (${sessionProducts[0].type})`;
   document.getElementById('recentActivity').textContent = `Membuat produk digital terbaru: ${sessionProducts[0].title} (${sessionProducts[0].time})`;
  }
 }
@@ -353,6 +358,7 @@ function updateDashboardStats(){
 document.getElementById('generateProductBtn').addEventListener('click', async ()=>{
  const topic = document.getElementById('prodTopic').value.trim();
  const productType = document.getElementById('prodType').value;
+ const prodProvider = document.getElementById('prodProvider').value;
  const audience = document.getElementById('prodAudience').value.trim();
  const tone = document.getElementById('prodTone').value.trim();
  const statusEl = document.getElementById('productStatus');
@@ -367,17 +373,19 @@ document.getElementById('generateProductBtn').addEventListener('click', async ()
  resContainer.style.display = 'none';
 
  try{
-  const res = await fetch('/api/product-generate', {
+  const endpoint = prodProvider === 'openai' ? '/api/openai-product-generate' : '/api/product-generate';
+  const res = await fetch(endpoint, {
    method: 'POST',
    headers: {'Content-Type':'application/json'},
    body: JSON.stringify({topic, productType, audience, tone})
   });
   const data = await res.json();
-  if(!res.ok) throw new Error(data.error || 'Gagal membuat produk digital.');
+  if(!res.ok) throw new Error(data.error || data.message || 'Gagal membuat produk digital.');
 
   const productData = data.product || data;
   
-  document.getElementById('resProductTitle').textContent = productData.title || topic;
+  const resolvedTitle = productData.productTitle || productData.title || topic;
+  document.getElementById('resProductTitle').textContent = resolvedTitle;
   
   let formattedText = '';
   if(typeof productData === 'object'){
@@ -390,7 +398,7 @@ document.getElementById('generateProductBtn').addEventListener('click', async ()
   resContainer.style.display = 'block';
   statusEl.textContent = 'Produk digital berhasil dibuat!';
 
-  addSessionArchive(productData.title || topic, productType, formattedText);
+  addSessionArchive(resolvedTitle, productType, formattedText);
 
  }catch(e){
   statusEl.textContent = 'Error: ' + e.message;
