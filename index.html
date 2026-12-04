@@ -380,150 +380,529 @@ function updateDashboardStats(){
  }
 }
 
-// PDF Generation using jsPDF (Strict Structured A4 Professional Editorial Layout)
-function generatePDF(productObj){
+
+// ======================================================
+// PRODUCT FACTORY — STRUCTURED PRODUCT RENDERER & PDF
+// ======================================================
+
+let currentGeneratedProduct = null;
+
+function safeText(value) {
+  return String(value ?? "");
+}
+
+function productTypeLabel(type) {
+  const labels = {
+    ebook: "EBOOK",
+    prompt_pack: "PROMPT PACK",
+    template: "TEMPLATE",
+    video_assets: "VIDEO ASSETS",
+    printable: "PRINTABLE"
+  };
+  return labels[type] || String(type || "PRODUK DIGITAL").toUpperCase();
+}
+
+function escapeHTML(value) {
+  return safeText(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function renderRichHTML(value, depth = 0) {
+  if (value === null || value === undefined || depth > 8) return "";
+
+  if (typeof value !== "object") {
+    return `<p>${escapeHTML(value).replace(/\n/g, "<br>")}</p>`;
+  }
+
+  if (Array.isArray(value)) {
+    return `<div class="rich-list">${
+      value.map(item => `<div class="rich-item">${renderRichHTML(item, depth + 1)}</div>`).join("")
+    }</div>`;
+  }
+
+  let html = "";
+
+  Object.entries(value).forEach(([key, item]) => {
+    if (item === null || item === undefined || item === "") return;
+
+    const heading = key
+      .replace(/([A-Z])/g, " $1")
+      .replace(/[_-]/g, " ")
+      .replace(/\b\w/g, c => c.toUpperCase());
+
+    html += `
+      <section style="margin:12px 0;padding:12px;border-left:3px solid #7c3aed;background:#0f172a;border-radius:8px;">
+        <strong style="color:#c084fc;display:block;margin-bottom:6px;">
+          ${escapeHTML(heading)}
+        </strong>
+        ${renderRichHTML(item, depth + 1)}
+      </section>
+    `;
+  });
+
+  return html;
+}
+
+function renderProductPreview(product) {
+  const root = document.getElementById("resProductContent");
+  root.innerHTML = "";
+
+  const sections = [
+    ["description", "Deskripsi Produk"],
+    ["targetAudience", "Target Pembeli"],
+    ["valueProposition", "Manfaat Utama"],
+    ["tableOfContents", "Daftar Isi"],
+    ["chapters", "Materi Utama"],
+    ["bonuses", "Bonus Produk"],
+    ["salesCopy", "Naskah Penjualan"],
+    ["socialContent", "Materi Media Sosial"],
+    ["qualityChecklist", "Checklist Kualitas"]
+  ];
+
+  sections.forEach(([key, label]) => {
+    const value = product[key];
+    if (value === undefined || value === null || value === "") return;
+
+    const section = document.createElement("section");
+    section.style.marginBottom = "20px";
+    section.style.padding = "14px";
+    section.style.background = "#0f172a";
+    section.style.border = "1px solid #334155";
+    section.style.borderRadius = "10px";
+
+    const heading = document.createElement("h4");
+    heading.textContent = label;
+    heading.style.color = "#c084fc";
+    heading.style.margin = "0 0 12px";
+
+    const body = document.createElement("div");
+    body.innerHTML = renderRichHTML(value);
+
+    section.append(heading, body);
+    root.appendChild(section);
+  });
+}
+
+// ------------------------------------------------------
+// PDF ENGINE
+// ------------------------------------------------------
+
+function generatePDF(productObj) {
   try {
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF('p', 'mm', 'a4');
-    
-    const title = productObj.productTitle || productObj.title || "Produk Digital Profesional";
-    const type = productObj.productType || productObj.type || "Ebook";
-    const subtitle = productObj.subtitle || productObj.sub || "Panduan Resmi & Strategi Komprehensif";
-    const author = productObj.author || "AI Digital Business Factory";
-    
-    const margin = 20;
-    const pageWidth = 210;
-    const pageHeight = 297;
-    const contentWidth = pageWidth - (margin * 2);
-    let pageNum = 1;
-    
-    // --- COVER PAGE ---
-    doc.setFillColor(15, 23, 42); // Dark slate background for cover
-    doc.rect(0, 0, pageWidth, pageHeight, 'F');
-    
-    doc.setTextColor(192, 132, 252);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(18);
-    doc.text(type.toUpperCase(), margin, 60);
-    
-    doc.setTextColor(248, 250, 252);
-    doc.setFontSize(26);
-    const splitTitle = doc.splitTextToSize(title, contentWidth);
-    doc.text(splitTitle, margin, 85);
-    
-    doc.setTextColor(148, 163, 184);
-    doc.setFontSize(13);
-    const splitSub = doc.splitTextToSize(subtitle, contentWidth);
-    doc.text(splitSub, margin, 130);
-    
-    doc.setTextColor(56, 189, 248);
-    doc.setFontSize(11);
-    doc.text("Diterbitkan oleh: " + author, margin, 240);
-    doc.text("Tanggal: " + new Date().toLocaleDateString(), margin, 248);
-    
-    // --- CONTENT PAGES HELPER ---
-    let y = 20;
-    
-    function addHeaderFooter() {
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(148, 163, 184);
-      doc.text(title.slice(0, 50), margin, 12);
-      doc.line(margin, 15, pageWidth - margin, 15);
-      
-      doc.text(`Halaman ${pageNum}`, pageWidth - margin - 15, 285);
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      throw new Error("Library PDF belum berhasil dimuat.");
     }
 
-    function checkAddPage(neededHeight = 10) {
-      if (y + neededHeight > 275) {
-        addHeaderFooter();
-        doc.addPage();
-        pageNum++;
-        y = 25;
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF("p", "mm", "a4");
+
+    const title = safeText(
+      productObj.productTitle || productObj.title || "Produk Digital"
+    );
+
+    const subtitle = safeText(
+      productObj.subtitle || "Panduan dan materi profesional"
+    );
+
+    const type = productTypeLabel(
+      productObj.productType || productObj.type
+    );
+
+    const margin = 19;
+    const pageWidth = 210;
+    const pageHeight = 297;
+    const contentWidth = pageWidth - margin * 2;
+
+    let y = 25;
+    let pageNumber = 1;
+
+    function addPage() {
+      doc.addPage();
+      pageNumber++;
+      y = 25;
+      addPageHeader();
+    }
+
+    function addPageHeader() {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(120, 120, 130);
+      doc.text(title.slice(0, 75), margin, 12);
+      doc.setDrawColor(210, 210, 220);
+      doc.line(margin, 16, pageWidth - margin, 16);
+    }
+
+    function addFooter() {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(130, 130, 140);
+      doc.text(
+        "AI Digital Business Factory",
+        margin,
+        287
+      );
+      doc.text(
+        "Halaman " + pageNumber,
+        pageWidth - margin,
+        287,
+        { align: "right" }
+      );
+    }
+
+    function ensureSpace(height = 8) {
+      if (y + height > 275) {
+        addFooter();
+        addPage();
       }
     }
 
-    doc.addPage();
-    pageNum++;
-    y = 25;
+    function writeParagraph(text, options = {}) {
+      if (text === null || text === undefined || text === "") return;
 
-    // Helper to write structured sections
-    function writeSection(heading, textContent) {
-      if (!textContent) return;
-      
-      // Section Heading
-      checkAddPage(15);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(14);
-      doc.setTextColor(192, 132, 252);
-      const cleanHeading = String(heading).replace(/[_*#]/g, '').toUpperCase();
-      doc.text(cleanHeading, margin, y);
-      y += 8;
-      
-      // Section Body
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      doc.setTextColor(30, 41, 59);
-      
-      const paragraphs = String(textContent).split('\n');
-      paragraphs.forEach(p => {
-        if (!p.trim()) {
-          y += 4;
+      const fontSize = options.fontSize || 10;
+      const indent = options.indent || 0;
+      const lineHeight = options.lineHeight || 5.3;
+      const maxWidth = contentWidth - indent;
+
+      doc.setFont(
+        "helvetica",
+        options.bold ? "bold" : "normal"
+      );
+      doc.setFontSize(fontSize);
+      doc.setTextColor(
+        options.color?.[0] ?? 45,
+        options.color?.[1] ?? 50,
+        options.color?.[2] ?? 60
+      );
+
+      const paragraphs = safeText(text).split(/\n/);
+
+      paragraphs.forEach(paragraph => {
+        if (!paragraph.trim()) {
+          y += 3;
           return;
         }
-        const lines = doc.splitTextToSize(p, contentWidth);
+
+        const lines = doc.splitTextToSize(
+          paragraph.trim(),
+          maxWidth
+        );
+
         lines.forEach(line => {
-          checkAddPage(6);
-          doc.text(line, margin, y);
-          y += 6;
+          ensureSpace(lineHeight + 1);
+          doc.text(line, margin + indent, y);
+          y += lineHeight;
         });
+
+        y += 2;
       });
-      y += 10;
     }
 
-    if (typeof productObj === 'object' && productObj !== null) {
-      Object.entries(productObj).forEach(([key, val]) => {
-        if (['productTitle', 'productType', 'title', 'type'].includes(key)) return;
-        let valStr = '';
-        if (typeof val === 'object' && val !== null) {
-          valStr = JSON.stringify(val, null, 2);
-        } else {
-          valStr = String(val);
-        }
-        writeSection(key, valStr);
+    function writeHeading(text, level = 1) {
+      ensureSpace(level === 1 ? 18 : 12);
+
+      y += 3;
+
+      const size = level === 1 ? 16 : level === 2 ? 12 : 10;
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(size);
+      doc.setTextColor(91, 48, 155);
+
+      const lines = doc.splitTextToSize(
+        safeText(text),
+        contentWidth
+      );
+
+      lines.forEach(line => {
+        ensureSpace(8);
+        doc.text(line, margin, y);
+        y += level === 1 ? 8 : 6;
       });
-    } else {
-      writeSection("Konten Utama", String(productObj));
+
+      y += 3;
     }
-    
-    // Final Page Footer
-    addHeaderFooter();
-    
-    const safeFilename = title.toLowerCase().replace(/[^a-z0-9]/g, '-') + '.pdf';
-    doc.save(safeFilename);
-  } catch(err) {
-    alert("Gagal menyusun PDF: " + err.message);
+
+    function writeBullet(text) {
+      ensureSpace(8);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(45, 50, 60);
+
+      const lines = doc.splitTextToSize(
+        safeText(text),
+        contentWidth - 7
+      );
+
+      lines.forEach((line, index) => {
+        ensureSpace(5);
+        doc.text(
+          index === 0 ? "- " + line : "  " + line,
+          margin + 2,
+          y
+        );
+        y += 5;
+      });
+
+      y += 1;
+    }
+
+    function writeStructured(value, depth = 0) {
+      if (value === null || value === undefined || depth > 7) return;
+
+      if (typeof value !== "object") {
+        writeParagraph(value);
+        return;
+      }
+
+      if (Array.isArray(value)) {
+        value.forEach((item, index) => {
+          if (typeof item === "object" && item !== null) {
+            writeStructured(item, depth + 1);
+          } else {
+            writeBullet(item);
+          }
+        });
+        return;
+      }
+
+      Object.entries(value).forEach(([key, item]) => {
+        if (item === null || item === undefined || item === "") return;
+
+        const label = key
+          .replace(/([A-Z])/g, " $1")
+          .replace(/[_-]/g, " ")
+          .replace(/\b\w/g, c => c.toUpperCase());
+
+        if (typeof item === "object") {
+          writeHeading(label, depth > 1 ? 3 : 2);
+          writeStructured(item, depth + 1);
+        } else {
+          writeHeading(label, 3);
+          writeParagraph(item);
+        }
+      });
+    }
+
+    // COVER PAGE
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, pageWidth, pageHeight, "F");
+
+    doc.setFillColor(124, 58, 237);
+    doc.rect(0, 0, pageWidth, 8, "F");
+
+    doc.setTextColor(192, 132, 252);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(15);
+    doc.text(type, margin, 65);
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(27);
+
+    const titleLines = doc.splitTextToSize(title, contentWidth);
+    doc.text(titleLines, margin, 95);
+
+    doc.setTextColor(203, 213, 225);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(13);
+
+    const subtitleLines = doc.splitTextToSize(
+      subtitle,
+      contentWidth
+    );
+
+    doc.text(
+      subtitleLines,
+      margin,
+      95 + titleLines.length * 12 + 12
+    );
+
+    doc.setDrawColor(124, 58, 237);
+    doc.setLineWidth(1);
+    doc.line(margin, 220, pageWidth - margin, 220);
+
+    doc.setFontSize(10);
+    doc.setTextColor(148, 163, 184);
+    doc.text("AI DIGITAL BUSINESS FACTORY", margin, 235);
+    doc.text(
+      "Edisi " + new Date().getFullYear(),
+      margin,
+      243
+    );
+
+    // CONTENT PAGE
+    addPage();
+
+    writeHeading("Tentang Produk", 1);
+
+    if (productObj.description) {
+      writeParagraph(productObj.description);
+    }
+
+    if (productObj.targetAudience) {
+      writeHeading("Target Pembaca", 2);
+      writeParagraph(productObj.targetAudience);
+    }
+
+    if (productObj.valueProposition) {
+      writeHeading("Manfaat Produk", 2);
+      writeParagraph(productObj.valueProposition);
+    }
+
+    if (productObj.tableOfContents) {
+      writeHeading("Daftar Isi", 1);
+      writeStructured(productObj.tableOfContents);
+    }
+
+    if (Array.isArray(productObj.chapters)) {
+      productObj.chapters.forEach((chapter, index) => {
+        if (!chapter || typeof chapter !== "object") {
+          writeHeading("Bagian " + (index + 1), 1);
+          writeParagraph(chapter);
+          return;
+        }
+
+        writeHeading(
+          chapter.title || chapter.heading || "Bagian " + (index + 1),
+          1
+        );
+
+        if (chapter.content || chapter.body) {
+          writeParagraph(chapter.content || chapter.body);
+        }
+
+        if (chapter.examples) {
+          writeHeading("Contoh Penerapan", 2);
+          writeStructured(chapter.examples);
+        }
+
+        if (chapter.actionSteps) {
+          writeHeading("Langkah Praktis", 2);
+          writeStructured(chapter.actionSteps);
+        }
+
+        if (chapter.worksheet) {
+          writeHeading("Lembar Kerja", 2);
+          writeStructured(chapter.worksheet);
+        }
+
+        Object.entries(chapter).forEach(([key, value]) => {
+          if (
+            ["title", "heading", "content", "body",
+             "examples", "actionSteps", "worksheet"].includes(key)
+          ) return;
+
+          writeHeading(
+            key.replace(/([A-Z])/g, " $1").replace(/_/g, " "),
+            2
+          );
+          writeStructured(value);
+        });
+      });
+    }
+
+    const remainingSections = [
+      ["bonuses", "Bonus Produk"],
+      ["salesCopy", "Naskah Penjualan"],
+      ["socialContent", "Materi Media Sosial"],
+      ["qualityChecklist", "Checklist Kualitas"]
+    ];
+
+    remainingSections.forEach(([key, label]) => {
+      if (!productObj[key]) return;
+      writeHeading(label, 1);
+      writeStructured(productObj[key]);
+    });
+
+    // Other meaningful fields not already rendered
+    const handled = new Set([
+      "productTitle", "title", "subtitle", "productType", "type",
+      "description", "targetAudience", "valueProposition",
+      "tableOfContents", "chapters", "bonuses",
+      "salesCopy", "socialContent", "qualityChecklist"
+    ]);
+
+    Object.entries(productObj).forEach(([key, value]) => {
+      if (handled.has(key) || value === null || value === undefined || value === "") return;
+
+      writeHeading(
+        key.replace(/([A-Z])/g, " $1").replace(/[_-]/g, " "),
+        1
+      );
+      writeStructured(value);
+    });
+
+    addFooter();
+
+    const filename = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 70) || "produk-digital";
+
+    doc.save(filename + ".pdf");
+
+  } catch (error) {
+    console.error("PDF generation error:", error);
+    alert("Gagal membuat PDF: " + error.message);
   }
 }
 
-// Preview Modal Logic
+// ------------------------------------------------------
+// PREVIEW MODAL
+// ------------------------------------------------------
+
 function openPreviewModal() {
   if (!currentGeneratedProduct) return;
-  document.getElementById('modalTitle').textContent = currentGeneratedProduct.productTitle || currentGeneratedProduct.title || "Pratinjau Produk";
-  document.getElementById('modalMeta').textContent = `Jenis: ${(currentGeneratedProduct.productType || currentGeneratedProduct.type || "").toUpperCase()} | Lengkap`;
-  
-  let formatted = "";
-  if(typeof currentGeneratedProduct === 'object'){
-    formatted = Object.entries(currentGeneratedProduct).map(([k,v])=>`=== ${k.toUpperCase()} ===\n${typeof v === 'object' ? JSON.stringify(v, null, 2) : v}`).join('\n\n');
-  } else {
-    formatted = String(currentGeneratedProduct);
-  }
-  document.getElementById('modalBody').textContent = formatted;
-  document.getElementById('previewModal').style.display = 'block';
+
+  document.getElementById("modalTitle").textContent =
+    currentGeneratedProduct.productTitle || "Pratinjau Produk";
+
+  document.getElementById("modalMeta").textContent =
+    "Pratinjau struktur dan isi produk digital";
+
+  const body = document.getElementById("modalBody");
+  body.innerHTML = "";
+
+  const sections = [
+    ["description", "Deskripsi"],
+    ["targetAudience", "Target Pembeli"],
+    ["valueProposition", "Manfaat Produk"],
+    ["tableOfContents", "Daftar Isi"],
+    ["chapters", "Materi Utama"],
+    ["bonuses", "Bonus"],
+    ["salesCopy", "Naskah Penjualan"],
+    ["socialContent", "Konten Promosi"],
+    ["qualityChecklist", "Checklist Kualitas"]
+  ];
+
+  sections.forEach(([key, label]) => {
+    const value = currentGeneratedProduct[key];
+    if (!value) return;
+
+    const section = document.createElement("section");
+    section.style.marginBottom = "20px";
+
+    const heading = document.createElement("h4");
+    heading.textContent = label;
+    heading.style.color = "#c084fc";
+
+    const content = document.createElement("div");
+    content.innerHTML = renderRichHTML(value);
+
+    section.append(heading, content);
+    body.appendChild(section);
+  });
+
+  document.getElementById("previewModal").style.display = "block";
 }
 
 function closePreviewModal() {
-  document.getElementById('previewModal').style.display = 'none';
+  document.getElementById("previewModal").style.display = "none";
 }
 
 function downloadPdfFromModal() {
@@ -532,116 +911,195 @@ function downloadPdfFromModal() {
   }
 }
 
-// AI Product Factory Integration with strict API validation & NO local fallback generators on API failure
-document.getElementById('generateProductBtn').addEventListener('click', async ()=>{
- const topic = document.getElementById('prodTopic').value.trim();
- const productType = document.getElementById('prodType').value;
- const prodProvider = document.getElementById('prodProvider').value;
- const audience = document.getElementById('prodAudience').value.trim();
- const tone = document.getElementById('prodTone').value.trim();
- const statusEl = document.getElementById('productStatus');
- const resContainer = document.getElementById('productResultContainer');
+// ------------------------------------------------------
+// AI PRODUCT GENERATION
+// ------------------------------------------------------
 
- if(!topic){
-  statusEl.textContent = 'Masukkan topik produk terlebih dahulu.';
-  return;
-}
+document.getElementById("generateProductBtn").addEventListener("click", async () => {
+  const topic = document.getElementById("prodTopic").value.trim();
+  const selectedType = document.getElementById("prodType").value;
+  const provider = document.getElementById("prodProvider").value;
+  const audience = document.getElementById("prodAudience").value.trim();
+  const tone = document.getElementById("prodTone").value.trim();
 
- statusEl.textContent = 'AI sedang merancang produk digital profesional dan menyusun struktur isi...';
- resContainer.style.display = 'none';
+  const statusEl = document.getElementById("productStatus");
+  const resultContainer = document.getElementById("productResultContainer");
+  const button = document.getElementById("generateProductBtn");
 
- try{
-  const endpoint = prodProvider === 'openai' ? '/api/openai-product-generate' : '/api/product-generate';
-  const res = await fetch(endpoint, {
-   method: 'POST',
-   headers: {'Content-Type':'application/json'},
-   body: JSON.stringify({topic, productType, audience, tone})
-  });
-  
-  let data;
-  const contentType = res.headers.get("content-type");
-  if (contentType && contentType.includes("application/json")) {
-    data = await res.json();
-  } else {
-    const textData = await res.text();
-    try { data = JSON.parse(textData); } catch(e) { data = { product: textData }; }
+  if (!topic) {
+    statusEl.textContent = "Masukkan topik produk terlebih dahulu.";
+    return;
   }
 
-  if(!res.ok) throw new Error(data.error || data.message || 'Gagal menghubungi server AI.');
+  // Normalize frontend values to backend values
+  const typeMap = {
+    "ebook": "ebook",
+    "prompt pack": "prompt_pack",
+    "template": "template",
+    "video assets": "video_assets",
+    "printable": "printable"
+  };
 
-  let productData = data.product || data;
-  
-  // Validation: Reject empty, too short, or inadequate structures
-  if (!productData || (typeof productData === 'string' && productData.trim().length < 50)) {
-    throw new Error("Respons AI tidak memadai atau terlalu pendek. Silakan coba lagi.");
-  }
+  const type = typeMap[selectedType] || "ebook";
 
-  if (typeof productData === 'string') {
-    try {
-      productData = JSON.parse(productData);
-    } catch(e) {
-      productData = { productTitle: topic, productType: productType, content: productData };
+  const endpoint = provider === "openai"
+    ? "/api/openai-product-generate"
+    : "/api/product-generate";
+
+  button.disabled = true;
+  resultContainer.style.display = "none";
+  statusEl.textContent =
+    "AI sedang membuat produk digital lengkap. Proses ini dapat memerlukan waktu...";
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-cache"
+      },
+      body: JSON.stringify({
+        topic,
+        type,
+        productType: type,
+        audience,
+        tone
+      })
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok || data.success === false) {
+      const details = Array.isArray(data.errors)
+        ? data.errors.join(" ")
+        : "";
+
+      throw new Error(
+        (data.message || data.error || "Generator AI gagal.") +
+        (details ? " " + details : "")
+      );
     }
+
+    const product = data.product || data;
+
+    if (
+      !product ||
+      typeof product !== "object" ||
+      Array.isArray(product) ||
+      !product.productTitle ||
+      !Array.isArray(product.chapters) ||
+      product.chapters.length < 5
+    ) {
+      throw new Error(
+        "Struktur produk tidak lengkap. Produk tidak akan ditampilkan sebagai hasil sukses."
+      );
+    }
+
+    currentGeneratedProduct = {
+      ...product,
+      productType: type
+    };
+
+    const resolvedTitle = product.productTitle;
+
+    document.getElementById("resProductTitle").textContent =
+      resolvedTitle;
+
+    document.getElementById("resProductMeta").textContent =
+      "Jenis: " + productTypeLabel(type) +
+      " | Target: " + (audience || product.targetAudience || "-") +
+      " | Mesin: " + (provider === "openai" ? "OpenAI" : "Gemini");
+
+    renderProductPreview(currentGeneratedProduct);
+
+    resultContainer.style.display = "block";
+
+    statusEl.textContent =
+      "Struktur produk berhasil dibuat dan lolos pemeriksaan awal. Periksa hasilnya sebelum dipasarkan.";
+
+    const archiveText = JSON.stringify(
+      currentGeneratedProduct,
+      null,
+      2
+    );
+
+    addSessionArchive(
+      resolvedTitle,
+      type,
+      archiveText,
+      currentGeneratedProduct
+    );
+
+  } catch (error) {
+    console.error("Product generation error:", error);
+
+    statusEl.innerHTML =
+      `<span style="color:#f87171;">Gagal: ${escapeHTML(error.message)}</span>`;
+
+    resultContainer.style.display = "none";
+  } finally {
+    button.disabled = false;
   }
-
-  currentGeneratedProduct = productData;
-  const resolvedTitle = productData.productTitle || productData.title || topic;
-  
-  document.getElementById('resProductTitle').textContent = resolvedTitle;
-  document.getElementById('resProductMeta').textContent = `Jenis: ${productType.toUpperCase()} | Ditargetkan untuk: ${audience}`;
-  
-  let formattedText = '';
-  if(typeof productData === 'object'){
-   formattedText = Object.entries(productData).map(([k,v])=>`[${k.toUpperCase()}]\n${typeof v === 'object' ? JSON.stringify(v, null, 2) : v}`).join('\n\n');
-  } else {
-   formattedText = String(productData);
-  }
-
-  document.getElementById('resProductContent').textContent = formattedText;
-  resContainer.style.display = 'block';
-  statusEl.textContent = 'Produk digital profesional berhasil dibuat dan siap diunduh sebagai PDF!';
-
-  addSessionArchive(resolvedTitle, productType, formattedText, productData);
-
- }catch(e){
-  // NO LOCAL FALLBACK: Display clear error message and do NOT display fake products
-  statusEl.innerHTML = `<span style="color:#f87171;">Error: ${e.message}. Silakan periksa koneksi atau coba beberapa saat lagi.</span>`;
-  resContainer.style.display = 'none';
- }
 });
 
-// Button handlers for PDF and Promo download
-document.getElementById('previewProductBtn').addEventListener('click', ()=>{
+// ------------------------------------------------------
+// PRODUCT BUTTONS
+// ------------------------------------------------------
+
+document.getElementById("previewProductBtn").addEventListener("click", () => {
   openPreviewModal();
 });
 
-document.getElementById('downloadPdfBtn').addEventListener('click', ()=>{
-  if(currentGeneratedProduct){
-    generatePDF(currentGeneratedProduct);
-  } else {
-    alert('Belum ada produk yang valid untuk diunduh.');
-  }
-});
-
-// Ubah tombol unduh materi promosi agar menghasilkan PDF yang rapi, bukan TXT.
-document.getElementById('downloadPromoBtn').addEventListener('click', ()=>{
-  if(!currentGeneratedProduct) {
-    alert('Belum ada produk yang tersedia.');
+document.getElementById("downloadPdfBtn").addEventListener("click", () => {
+  if (!currentGeneratedProduct) {
+    alert("Belum ada produk yang valid untuk diunduh.");
     return;
   }
-  const promoObj = {
-    productTitle: "Materi Promosi & Pemasaran",
-    productType: "Promotional Kit",
-    subtitle: currentGeneratedProduct.productTitle || document.getElementById('resProductTitle').textContent,
-    promotionalContent: currentGeneratedProduct.promotionalMaterial || currentGeneratedProduct.promo || `Judul Promo: Miliki ${currentGeneratedProduct.productTitle || 'Produk Eksklusif'} Sekarang!\n\nCaption IG/TikTok: Temukan rahasia sukses dengan panduan lengkap berformat profesional.\n\nCall to Action: Klik tautan di bio sekarang!`
-  };
-  generatePDF(promoObj);
+
+  generatePDF(currentGeneratedProduct);
 });
 
-document.getElementById('copyProductBtn').addEventListener('click', ()=>{
- const text = document.getElementById('resProductContent').textContent;
- navigator.clipboard.writeText(text);
- alert('Hasil produk berhasil disalin ke clipboard.');
+// Promo PDF only uses actual AI-generated marketing material.
+// No fabricated fallback copy.
+document.getElementById("downloadPromoBtn").addEventListener("click", () => {
+  if (!currentGeneratedProduct) {
+    alert("Belum ada produk yang tersedia.");
+    return;
+  }
+
+  const product = currentGeneratedProduct;
+  const social = Array.isArray(product.socialContent)
+    ? product.socialContent
+    : [];
+
+  if (!product.salesCopy && social.length === 0) {
+    alert("Materi promosi belum tersedia dari mesin AI.");
+    return;
+  }
+
+  const promoProduct = {
+    productTitle: "Materi Promosi - " + product.productTitle,
+    subtitle: "Paket pemasaran untuk " + product.productTitle,
+    productType: "Promotional Kit",
+    description: product.salesCopy || "",
+    socialContent: social,
+    bonuses: product.bonuses || []
+  };
+
+  generatePDF(promoProduct);
+});
+
+document.getElementById("copyProductBtn").addEventListener("click", async () => {
+  if (!currentGeneratedProduct) return;
+
+  try {
+    await navigator.clipboard.writeText(
+      JSON.stringify(currentGeneratedProduct, null, 2)
+    );
+    alert("Struktur produk berhasil disalin.");
+  } catch (error) {
+    alert("Tidak dapat menyalin otomatis. Silakan gunakan pratinjau produk.");
+  }
 });
 
 // Lynk.id Store Integration
