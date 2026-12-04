@@ -42,30 +42,46 @@ jobs:
           node <<'NODE'
           async function main() {
             const key = process.env.GEMINI_API_KEY;
-            if (!key) throw new Error('Secret GEMINI_API_KEY belum ditemukan.');
+
+            if (!key) {
+              throw new Error('Secret GEMINI_API_KEY belum ditemukan.');
+            }
 
             const response = await fetch(
-              'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key),
+              'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + encodeURIComponent(key),
               {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                  contents: [{ parts: [{ text: 'Balas hanya: KONEKSI GEMINI BERHASIL' }] }]
+                  contents: [{
+                    parts: [{ text: 'Balas hanya: KONEKSI GEMINI BERHASIL' }]
+                  }]
                 })
               }
             );
 
             const data = await response.json();
+
             if (!response.ok) {
-              throw new Error(data.error?.message || 'Gemini API gagal.');
+              throw new Error(
+                'Gemini API HTTP ' + response.status + ': ' +
+                (data.error?.message || 'Permintaan gagal.')
+              );
             }
 
-            const result = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('');
-            if (!result) throw new Error('Gemini tidak memberikan jawaban.');
+            const result = data.candidates?.[0]?.content?.parts
+              ?.map(p => p.text || '')
+              .join('');
+
+            if (!result) {
+              throw new Error('Gemini tidak memberikan jawaban.');
+            }
+
             console.log('TES BERHASIL: ' + result);
           }
-          main().catch(e => {
-            console.error(e.message);
+
+          main().catch(error => {
+            console.error(error.message);
             process.exit(1);
           });
           NODE
@@ -73,7 +89,8 @@ jobs:
   edit:
     if: inputs.mode == 'edit' && inputs.confirm_apply == true
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -91,14 +108,17 @@ jobs:
 
           async function main() {
             const key = process.env.GEMINI_API_KEY;
-            if (!key) throw new Error('Secret GEMINI_API_KEY belum ditemukan.');
+
+            if (!key) {
+              throw new Error('Secret GEMINI_API_KEY belum ditemukan.');
+            }
 
             const file = 'index.html';
             const original = fs.readFileSync(file, 'utf8');
 
             const system = [
               'Anda adalah senior frontend engineer.',
-              'Edit file Studio Animasi AI Pro sesuai instruksi pengguna.',
+              'Edit file index.html sesuai instruksi pengguna.',
               'Pertahankan semua fitur, endpoint API, dan integrasi yang tidak diminta untuk diubah.',
               'Jangan menghapus fitur yang tidak terkait.',
               'Jangan menambahkan atau membocorkan API key maupun secret.',
@@ -106,16 +126,19 @@ jobs:
             ].join('\n');
 
             const response = await fetch(
-              'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key),
+              'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + encodeURIComponent(key),
               {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                  systemInstruction: { parts: [{ text: system }] },
+                  systemInstruction: {
+                    parts: [{ text: system }]
+                  },
                   contents: [{
                     role: 'user',
                     parts: [{
-                      text: 'INSTRUKSI:\n' + process.env.USER_PROMPT +
+                      text:
+                        'INSTRUKSI:\n' + process.env.USER_PROMPT +
                         '\n\nKODE index.html SAAT INI:\n' + original
                     }]
                   }],
@@ -128,14 +151,31 @@ jobs:
             );
 
             const data = await response.json();
-            if (!response.ok) throw new Error(data.error?.message || 'Gemini API gagal.');
 
-            let updated = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-            if (!updated) throw new Error('Gemini tidak menghasilkan kode.');
+            if (!response.ok) {
+              throw new Error(
+                'Gemini API HTTP ' + response.status + ': ' +
+                (data.error?.message || 'Permintaan gagal.')
+              );
+            }
 
-            updated = updated.replace(/^```(?:html)?\s*/i, '').replace(/\s*```$/, '');
+            let updated = data.candidates?.[0]?.content?.parts
+              ?.map(p => p.text || '')
+              .join('')
+              .trim();
 
-            if (!/<html[\s>]/i.test(updated) || !/<\/html>/i.test(updated)) {
+            if (!updated) {
+              throw new Error('Gemini tidak menghasilkan kode.');
+            }
+
+            updated = updated
+              .replace(/^```(?:html)?\s*/i, '')
+              .replace(/\s*```$/, '');
+
+            if (
+              !/<html[\s>]/i.test(updated) ||
+              !/<\/html>/i.test(updated)
+            ) {
               throw new Error('Hasil bukan dokumen HTML lengkap.');
             }
 
@@ -149,16 +189,29 @@ jobs:
             }
 
             fs.writeFileSync(file, updated, 'utf8');
-            execFileSync('git', ['config', 'user.name', 'Gemini Code Editor']);
-            execFileSync('git', ['config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com']);
+
+            execFileSync('git', [
+              'config', 'user.name', 'Gemini Code Editor'
+            ]);
+
+            execFileSync('git', [
+              'config', 'user.email',
+              '41898282+github-actions[bot]@users.noreply.github.com'
+            ]);
+
             execFileSync('git', ['add', file]);
-            execFileSync('git', ['commit', '-m', 'Update index.html using Gemini']);
+
+            execFileSync('git', [
+              'commit', '-m', 'Update index.html using Gemini'
+            ]);
+
             execFileSync('git', ['push']);
+
             console.log('Berhasil menyimpan perubahan index.html.');
           }
 
-          main().catch(e => {
-            console.error(e.message);
+          main().catch(error => {
+            console.error(error.message);
             process.exit(1);
           });
           NODE
@@ -168,4 +221,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Explain approval
-        run: echo "Mode edit dibatalkan. Centang persetujuan sebelum menjalankan edit."
+        run: |
+          echo "Mode edit dibatalkan."
+          echo "Centang persetujuan sebelum menjalankan edit."
