@@ -380,7 +380,7 @@ function updateDashboardStats(){
  }
 }
 
-// PDF Generation using jsPDF (A4 Professional Editorial Layout)
+// PDF Generation using jsPDF (Strict Structured A4 Professional Editorial Layout)
 function generatePDF(productObj){
   try {
     const { jsPDF } = window.jspdf;
@@ -391,79 +391,113 @@ function generatePDF(productObj){
     const subtitle = productObj.subtitle || productObj.sub || "Panduan Resmi & Strategi Komprehensif";
     const author = productObj.author || "AI Digital Business Factory";
     
-    let y = 20;
     const margin = 20;
     const pageWidth = 210;
+    const pageHeight = 297;
     const contentWidth = pageWidth - (margin * 2);
+    let pageNum = 1;
     
     // --- COVER PAGE ---
     doc.setFillColor(15, 23, 42); // Dark slate background for cover
-    doc.rect(0, 0, 210, 297, 'F');
+    doc.rect(0, 0, pageWidth, pageHeight, 'F');
     
     doc.setTextColor(192, 132, 252);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(22);
+    doc.setFontSize(18);
     doc.text(type.toUpperCase(), margin, 60);
     
     doc.setTextColor(248, 250, 252);
-    doc.setFontSize(28);
+    doc.setFontSize(26);
     const splitTitle = doc.splitTextToSize(title, contentWidth);
     doc.text(splitTitle, margin, 85);
     
     doc.setTextColor(148, 163, 184);
-    doc.setFontSize(14);
+    doc.setFontSize(13);
     const splitSub = doc.splitTextToSize(subtitle, contentWidth);
-    doc.text(splitSub, margin, 125);
+    doc.text(splitSub, margin, 130);
     
     doc.setTextColor(56, 189, 248);
-    doc.setFontSize(12);
+    doc.setFontSize(11);
     doc.text("Diterbitkan oleh: " + author, margin, 240);
     doc.text("Tanggal: " + new Date().toLocaleDateString(), margin, 248);
     
-    doc.addPage();
+    // --- CONTENT PAGES HELPER ---
+    let y = 20;
     
-    // --- CONTENT PAGES ---
-    doc.setFillColor(255, 255, 255);
-    doc.rect(0, 0, 210, 297, 'F');
-    
-    doc.setTextColor(15, 23, 42);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    
-    let fullTextContent = "";
-    if (typeof productObj === 'object') {
-      fullTextContent = Object.entries(productObj)
-        .map(([k,v]) => `[ ${k.toUpperCase()} ]\n\n${typeof v === 'object' ? JSON.stringify(v, null, 2) : v}`)
-        .join('\n\n----------------------------------------\n\n');
-    } else {
-      fullTextContent = String(productObj);
+    function addHeaderFooter() {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(148, 163, 184);
+      doc.text(title.slice(0, 50), margin, 12);
+      doc.line(margin, 15, pageWidth - margin, 15);
+      
+      doc.text(`Halaman ${pageNum}`, pageWidth - margin - 15, 285);
     }
-    
-    const lines = doc.splitTextToSize(fullTextContent, contentWidth);
-    let pageNum = 2;
-    
-    y = 20;
-    for (let i = 0; i < lines.length; i++) {
-      if (y > 270) {
-        // Footer current page
-        doc.setFontSize(9);
-        doc.setTextColor(150, 150, 150);
-        doc.text(`Halaman ${pageNum}`, pageWidth - margin - 15, 285);
-        
+
+    function checkAddPage(neededHeight = 10) {
+      if (y + neededHeight > 275) {
+        addHeaderFooter();
         doc.addPage();
         pageNum++;
-        y = 20;
+        y = 25;
       }
+    }
+
+    doc.addPage();
+    pageNum++;
+    y = 25;
+
+    // Helper to write structured sections
+    function writeSection(heading, textContent) {
+      if (!textContent) return;
+      
+      // Section Heading
+      checkAddPage(15);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.setTextColor(192, 132, 252);
+      const cleanHeading = String(heading).replace(/[_*#]/g, '').toUpperCase();
+      doc.text(cleanHeading, margin, y);
+      y += 8;
+      
+      // Section Body
+      doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
       doc.setTextColor(30, 41, 59);
-      doc.text(lines[i], margin, y);
-      y += 7;
+      
+      const paragraphs = String(textContent).split('\n');
+      paragraphs.forEach(p => {
+        if (!p.trim()) {
+          y += 4;
+          return;
+        }
+        const lines = doc.splitTextToSize(p, contentWidth);
+        lines.forEach(line => {
+          checkAddPage(6);
+          doc.text(line, margin, y);
+          y += 6;
+        });
+      });
+      y += 10;
+    }
+
+    if (typeof productObj === 'object' && productObj !== null) {
+      Object.entries(productObj).forEach(([key, val]) => {
+        if (['productTitle', 'productType', 'title', 'type'].includes(key)) return;
+        let valStr = '';
+        if (typeof val === 'object' && val !== null) {
+          valStr = JSON.stringify(val, null, 2);
+        } else {
+          valStr = String(val);
+        }
+        writeSection(key, valStr);
+      });
+    } else {
+      writeSection("Konten Utama", String(productObj));
     }
     
-    // Last page footer
-    doc.setFontSize(9);
-    doc.setTextColor(150, 150, 150);
-    doc.text(`Halaman ${pageNum}`, pageWidth - margin - 15, 285);
+    // Final Page Footer
+    addHeaderFooter();
     
     const safeFilename = title.toLowerCase().replace(/[^a-z0-9]/g, '-') + '.pdf';
     doc.save(safeFilename);
@@ -476,7 +510,7 @@ function generatePDF(productObj){
 function openPreviewModal() {
   if (!currentGeneratedProduct) return;
   document.getElementById('modalTitle').textContent = currentGeneratedProduct.productTitle || currentGeneratedProduct.title || "Pratinjau Produk";
-  document.getElementById('modalMeta').textContent = `Jenis: ${(currentGeneratedProduct.productType || currentGeneratedProduct.type || "").toUpperCase()} | Bagian: ${currentGeneratedProduct.sectionCount || 'Lengkap'}`;
+  document.getElementById('modalMeta').textContent = `Jenis: ${(currentGeneratedProduct.productType || currentGeneratedProduct.type || "").toUpperCase()} | Lengkap`;
   
   let formatted = "";
   if(typeof currentGeneratedProduct === 'object'){
@@ -498,7 +532,7 @@ function downloadPdfFromModal() {
   }
 }
 
-// AI Product Factory Integration with Robust Prompt Engineering & Comprehensive Structuring
+// AI Product Factory Integration with strict API validation & NO local fallback generators on API failure
 document.getElementById('generateProductBtn').addEventListener('click', async ()=>{
  const topic = document.getElementById('prodTopic').value.trim();
  const productType = document.getElementById('prodType').value;
@@ -513,7 +547,7 @@ document.getElementById('generateProductBtn').addEventListener('click', async ()
   return;
 }
 
- statusEl.textContent = 'AI sedang merancang cover, menyusun bab substantif, lembar kerja, dan materi promosi profesional...';
+ statusEl.textContent = 'AI sedang merancang produk digital profesional dan menyusun struktur isi...';
  resContainer.style.display = 'none';
 
  try{
@@ -533,13 +567,23 @@ document.getElementById('generateProductBtn').addEventListener('click', async ()
     try { data = JSON.parse(textData); } catch(e) { data = { product: textData }; }
   }
 
-  if(!res.ok) throw new Error(data.error || data.message || 'Gagal membuat produk digital.');
+  if(!res.ok) throw new Error(data.error || data.message || 'Gagal menghubungi server AI.');
 
   let productData = data.product || data;
-  if (typeof productData === 'string') {
-    productData = { productTitle: topic, productType: productType, content: productData };
-  }
   
+  // Validation: Reject empty, too short, or inadequate structures
+  if (!productData || (typeof productData === 'string' && productData.trim().length < 50)) {
+    throw new Error("Respons AI tidak memadai atau terlalu pendek. Silakan coba lagi.");
+  }
+
+  if (typeof productData === 'string') {
+    try {
+      productData = JSON.parse(productData);
+    } catch(e) {
+      productData = { productTitle: topic, productType: productType, content: productData };
+    }
+  }
+
   currentGeneratedProduct = productData;
   const resolvedTitle = productData.productTitle || productData.title || topic;
   
@@ -560,87 +604,9 @@ document.getElementById('generateProductBtn').addEventListener('click', async ()
   addSessionArchive(resolvedTitle, productType, formattedText, productData);
 
  }catch(e){
-  // Comprehensive Advanced Fallback Generator ensuring all 5 product types meet exact structured criteria
-  let fallbackProduct = {};
-
-  if (productType === 'ebook') {
-    fallbackProduct = {
-      productTitle: topic,
-      productType: "E-book Profesional",
-      subtitle: `Panduan Komprehensif & Strategi Praktis untuk ${audience}`,
-      copyright: "Hak Cipta Dilindungi Undang-Undang © 2025 AI Digital Business Factory. Dilarang memperbanyak sebagian atau seluruh isi buku ini tanpa izin tertulis dari penerbit.",
-      disclaimer: "Informasi dalam produk ini disajikan untuk tujuan edukasi dan panduan bisnis. Hasil yang didapat setiap individu dapat bervariasi.",
-      foreword: `Selamat datang di panduan eksklusif mengenai ${topic}. Buku ini dirancang khusus dengan gaya bahasa ${tone} untuk membimbing Anda dari level pemula hingga mahir.`,
-      tableOfContents: "1. Pendahuluan & Fondasi Dasar\n2. Analisis & Riset Pasar Strategis\n3. Langkah Penerapan Step-by-Step\n4. Studi Kasus & Contoh Praktis\n5. Optimasi, Metrik & Evaluasi Kinerja\n6. Kesimpulan, Penutup & Bonus Eksklusif",
-      chapter1: `Bab 1: Fondasi dan Pengenalan Mendalam terhadap ${topic}\n- Pengantar lengkap mengenai ekosistem.\n- Mengapa ${topic} sangat penting bagi ${audience}.\n- Peta jalan kesuksesan jangka panjang.`,
-      chapter2: `Bab 2: Analisis Kebutuhan Pasar dan Target Audiens\n- Mengenal karakteristik spesifik dari ${audience}.\n- Menentukan pain points dan solusi utama.\n- Validasi ide awal secara akurat.`,
-      chapter3: `Bab 3: Langkah Penerapan Step-by-Step Menggunakan Gaya ${tone}\n- Persiapan alat dan sumber daya awal.\n- Eksekusi strategi inti tanpa celah.\n- Mengatasi hambatan umum di lapangan.`,
-      chapter4: `Bab 4: Studi Kasus Nyata dan Contoh Praktis\n- Contoh penerapan nyata oleh para ahli.\n- Analisis kesuksesan dan kegagalan yang harus dihindari.\n- Template tiru-tempel yang terbukti efektif.`,
-      chapter5: `Bab 5: Evaluasi Kinerja, Metrik, dan Perbaikan Berkelanjutan\n- Cara membaca data dan analitik.\n- Melakukan penyesuaian strategi secara berkala.\n- Skala bisnis atau proyek Anda ke tingkat berikutnya.`,
-      chapter6: `Bab 6: Kesimpulan, Penutup, dan Lembar Kerja Bonus\n- Rangkuman poin-poin krusial.\n- Tindakan nyata yang bisa dimulai hari ini.\n- Lembar kerja penunjang produktivitas.`,
-      bonusWorksheet: "Lembar Kerja Mandiri & Checklist Penerapan Cepat untuk Pembeli.",
-      promotionalMaterial: "Judul Promo: Kuasai " + topic + " Sekarang!\nCaption IG/TikTok: Dapatkan panduan lengkap berformat profesional ini dan tingkatkan hasil bisnis Anda hari ini.\nCall to Action: Klik tautan di bio sekarang!"
-    };
-  } else if (productType === 'prompt pack') {
-    let promptsList = "";
-    for(let i=1; i<=30; i++){
-      promptsList += `Prompt #${i} (${topic} - Kategori ${Math.ceil(i/10)}):\n- Tujuan: Mengoptimalkan tugas ${i} terkait ${topic}.\n- Perintah Prompt: "Bertindaklah sebagai ahli senior. Berikan analisis mendalam, langkah praktis, dan format terstruktur mengenai ${topic} untuk target ${audience} dengan gaya ${tone}."\n- Contoh Penggunaan: Masukkan prompt ini ke AI untuk hasil instan berkualitas tinggi.\n\n`;
-    }
-    fallbackProduct = {
-      productTitle: topic,
-      productType: "Prompt Pack AI (30+ Prompt)",
-      subtitle: `Koleksi 30+ Prompt AI Original Terkurasi untuk ${topic}`,
-      usageGuide: `Panduan Penggunaan: Salin prompt di bawah ini, sesuaikan variabel dalam kurung siku, dan jalankan pada mesin AI pilihan Anda.`,
-      promptsCollection: promptsList,
-      bonusChecklist: "Checklist Validasi Output AI untuk Memastikan Kualitas Maksimal.",
-      promotionalMaterial: "Judul Promo: Paket 30+ Prompt AI Profesional " + topic + "!\nCaption: Hemat waktu berjam-jam dengan koleksi prompt siap pakai.\nCall to Action: Amankan akses Anda hari ini!"
-    };
-  } else if (productType === 'template') {
-    fallbackProduct = {
-      productTitle: topic,
-      productType: "Template Bisnis & Notion",
-      subtitle: `Template Siap Pakai & Sistem Manajemen untuk ${topic}`,
-      usageGuide: `Panduan Penggunaan Template:\n1. Duplikat template ke workspace Anda.\n2. Isi data sesuai instruksi pada kolom yang tersedia.\n3. Gunakan checklist harian untuk memantau progress.`,
-      templateContent: `[ STRUKTUR UTAMA TEMPLATE ]\n- Modul 1: Perencanaan Strategis ${topic}\n- Modul 2: Pelacakan Tugas & Operasional Harian\n- Modul 3: Manajemen Keuangan & Metrik Hasil`,
-      exampleSection: `[ CONTOH PENGISIAN ]\n- Proyek: Peluncuran Kampanye ${topic}\n- Status: Aktif / On Track\n- PIC: Tim ${audience}`,
-      checklist: `[ CHECKLIST PENGGUNAAN ]\n[ ] Setup awal workspace selesai\n[ ] Data target audiens dimasukkan\n[ ] Monitoring harian diaktifkan`,
-      promotionalMaterial: "Judul Promo: Template Notion & Bisnis " + topic + "!\nCaption: Kelola proyek lebih rapi dan efisien.\nCall to Action: Dapatkan template resminya sekarang!"
-    };
-  } else if (productType === 'video assets') {
-    let scriptsList = "";
-    for(let i=1; i<=10; i++){
-      scriptsList += `Ide Konten #${i}: Sudut Pandang Unik ${topic} #${i}\n- Judul Video: Rahasia Sukses ${topic} Bagian ${i}\n- Naskah Narasi (30 Detik): "Tahukah Anda bahwa ${topic} dapat mengubah hasil kerja Anda secara drastis? Simak caranya berikut ini."\n- Storyboard per Adegan:\n  * Adegan 1 (0-10s): Visual opening hook yang menarik.\n  * Adegan 2 (10-20s): Penjelasan inti dan demo cepat.\n  * Adegan 3 (20-30s): Call to action penutup.\n- Caption & Judul: Wajib Tonton! Tips ${topic} terbaik.\n\n`;
-    }
-    fallbackProduct = {
-      productTitle: topic,
-      productType: "Video Assets & Script Pack",
-      subtitle: `10+ Ide, Naskah Lengkap & Storyboard Siap Produksi untuk ${topic}`,
-      usageGuide: "Panduan Produksi: Gunakan naskah dan storyboard ini langsung di AI Video Studio atau kreator video favorit Anda.",
-      videoScripts: scriptsList,
-      promotionalMaterial: "Judul Promo: Paket 10+ Naskah Video Profesional " + topic + "!\nCaption: Buat konten Reels & TikTok berkualitas tinggi dalam hitungan menit.\nCall to Action: Download sekarang!"
-    };
-  } else {
-    fallbackProduct = {
-      productTitle: topic,
-      productType: "Printable Worksheet A4",
-      subtitle: `Lembar Kerja Siap Cetak & Evaluasi Berkala untuk ${topic}`,
-      usageGuide: "Tata Letak Ramah Kertas A4: Cetak dokumen ini menggunakan printer standar dengan orientasi potret.",
-      worksheetContent: `[ LEMBAR KERJA UTAMA: ${topic.toUpperCase()} ]\n\n1. Target Utama & Tujuan:\n[ Kolom Isian Luas ] ...................................................\n\n2. Analisis Hambatan & Solusi:\n[ Kolom Isian Luas ] ...................................................\n\n3. Rencana Aksi 7 Hari ke Depan:\n[ Kolom Isian Luas ] ...................................................\n`,
-      evaluationPage: `[ HALAMAN EVALUASI & CHECKLIST ]\n[ ] Evaluasi Mingguan Selesai\n[ ] Catatan Perbaikan Dibuat\n[ ] Target Tercapai`,
-      promotionalMaterial: "Judul Promo: Printable Worksheet " + topic + "!\nCaption: Cetak dan tingkatkan kedisiplinan kerja Anda.\nCall to Action: Dapatkan file siap cetaknya sekarang!"
-    };
-  }
-
-  currentGeneratedProduct = fallbackProduct;
-  document.getElementById('resProductTitle').textContent = topic;
-  document.getElementById('resProductMeta').textContent = `Jenis: ${productType.toUpperCase()} | (Mode Cadangan Profesional)`;
-  
-  let formattedText = Object.entries(fallbackProduct).map(([k,v])=>`[${k.toUpperCase()}]\n${v}`).join('\n\n');
-  document.getElementById('resProductContent').textContent = formattedText;
-  resContainer.style.display = 'block';
-  statusEl.textContent = 'Produk digital profesional berhasil dibuat (menggunakan sistem cadangan lokal)!';
-
-  addSessionArchive(topic, productType, formattedText, fallbackProduct);
+  // NO LOCAL FALLBACK: Display clear error message and do NOT display fake products
+  statusEl.innerHTML = `<span style="color:#f87171;">Error: ${e.message}. Silakan periksa koneksi atau coba beberapa saat lagi.</span>`;
+  resContainer.style.display = 'none';
  }
 });
 
@@ -653,20 +619,23 @@ document.getElementById('downloadPdfBtn').addEventListener('click', ()=>{
   if(currentGeneratedProduct){
     generatePDF(currentGeneratedProduct);
   } else {
-    alert('Belum ada produk yang dibuat.');
+    alert('Belum ada produk yang valid untuk diunduh.');
   }
 });
 
+// Ubah tombol unduh materi promosi agar menghasilkan PDF yang rapi, bukan TXT.
 document.getElementById('downloadPromoBtn').addEventListener('click', ()=>{
-  if(!currentGeneratedProduct) return;
-  const promoText = currentGeneratedProduct.promotionalMaterial || `Materi Promosi untuk: ${currentGeneratedProduct.productTitle || document.getElementById('resProductTitle').textContent}\n\nJudul Iklan: Miliki Produk Eksklusif Ini!\nCaption IG/TikTok: Temukan rahasia sukses dengan panduan lengkap berformat profesional.\nCall to Action: Klik tautan di bio sekarang!`;
-  const blob = new Blob([promoText], {type:'text/plain'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `materi-promosi-${(currentGeneratedProduct.productTitle || 'produk').toLowerCase().replace(/[^a-z0-9]/g, '-')}.txt`;
-  a.click();
-  URL.revokeObjectURL(url);
+  if(!currentGeneratedProduct) {
+    alert('Belum ada produk yang tersedia.');
+    return;
+  }
+  const promoObj = {
+    productTitle: "Materi Promosi & Pemasaran",
+    productType: "Promotional Kit",
+    subtitle: currentGeneratedProduct.productTitle || document.getElementById('resProductTitle').textContent,
+    promotionalContent: currentGeneratedProduct.promotionalMaterial || currentGeneratedProduct.promo || `Judul Promo: Miliki ${currentGeneratedProduct.productTitle || 'Produk Eksklusif'} Sekarang!\n\nCaption IG/TikTok: Temukan rahasia sukses dengan panduan lengkap berformat profesional.\n\nCall to Action: Klik tautan di bio sekarang!`
+  };
+  generatePDF(promoObj);
 });
 
 document.getElementById('copyProductBtn').addEventListener('click', ()=>{
