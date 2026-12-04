@@ -1,43 +1,184 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>Studio Animasi AI Pro</title>
+<title>AI Digital Business Factory</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:16px;background:#0b1020;color:#fff;font-family:Arial,sans-serif}
-main{max-width:900px;margin:auto}
-h1{font-size:27px}
-.sub,.small{color:#aab1c5;line-height:1.6}
-.card{background:#171d30;border:1px solid #303a56;border-radius:17px;padding:17px;margin:15px 0}
-label{display:block;margin:13px 0 7px;font-size:14px;color:#dce3f5}
-input,select,textarea{width:100%;padding:13px;border-radius:9px;border:1px solid #39445f;background:#0c1222;color:white;font-size:15px}
-button{padding:13px 16px;border:0;border-radius:9px;background:#7357ee;color:white;font-weight:bold;font-size:14px}
-button:disabled{opacity:.45}
-.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
-.secondary{background:#35415d}
-.voice-btn{background:#087eae}
-.download-btn{background:#15965b}
-#status{color:#c8baff;font-size:14px;line-height:1.6;margin-top:12px}
-.scene{background:#202941;padding:13px;border-radius:11px;margin:10px 0}
+body{margin:0;padding:16px;background:#060913;color:#f3f4f6;font-family:Inter,Arial,sans-serif}
+main{max-width:1050px;margin:auto}
+
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;border-bottom:1px solid #1e293b;padding-bottom:16px}
+.brand h1{font-size:24px;margin:0;background:linear-gradient(135deg,#c084fc,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.brand .sub{color:#94a3b8;font-size:13px;margin-top:4px}
+
+.nav-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.nav-btn{background:#0f172a;border:1px solid #1e293b;color:#cbd5e1;padding:10px 16px;border-radius:10px;cursor:pointer;font-weight:600;font-size:13px;transition:all .2s}
+.nav-btn.active{background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;border-color:transparent}
+
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+.card{background:#0f172a;border:1px solid #1e293b;border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 10px 25px -5px rgba(0,0,0,0.3)}
+h2,h3{margin-top:0;color:#f8fafc}
+label{display:block;margin:14px 0 6px;font-size:13px;color:#cbd5e1;font-weight:500}
+input,select,textarea{width:100%;padding:12px 14px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;font-size:14px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#7c3aed}
+button{padding:12px 18px;border:0;border-radius:10px;background:#7c3aed;color:white;font-weight:600;font-size:14px;cursor:pointer;transition:opacity .2s}
+button:hover{opacity:.9}
+button:disabled{opacity:.45;cursor:not-allowed}
+
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.secondary{background:#334155}
+.voice-btn{background:#0284c7}
+.download-btn{background:#059669}
+
+#status{color:#c084fc;font-size:14px;line-height:1.6;margin-top:12px;background:#1e1b4b;padding:10px 14px;border-radius:8px;border:1px solid #312e81}
+
+.scene{background:#1e293b;padding:14px;border-radius:12px;margin:12px 0;border:1px solid #334155}
 .scene textarea{margin-top:8px;min-height:70px}
-canvas{width:100%;display:block;border-radius:13px;background:#050817}
-video,audio{width:100%;margin-top:12px}
-.badge{display:inline-block;background:#292f4a;padding:7px 12px;border-radius:30px;margin-top:9px;color:#c8baff;font-size:12px}
-.small{font-size:12px}
-.detail{color:#aab1c5;font-size:12px;line-height:1.6;margin-top:9px}
+canvas{width:100%;display:block;border-radius:12px;background:#020617;border:1px solid #1e293b}
+video,audio{width:100%;margin-top:12px;border-radius:10px}
+.badge{display:inline-block;background:#1e1b4b;padding:6px 12px;border-radius:20px;margin-top:10px;color:#c084fc;font-size:12px;border:1px solid #312e81}
+.small{font-size:12px;color:#94a3b8}
+.detail{color:#94a3b8;font-size:12px;line-height:1.6;margin-top:8px}
+
+.grid-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:20px}
+.stat-card{background:#0f172a;border:1px solid #1e293b;border-radius:14px;padding:16px}
+.stat-card h4{margin:0 0 8px 0;color:#94a3b8;font-size:13px}
+.stat-card .val{font-size:22px;font-weight:bold;color:#f8fafc}
+
+.product-result{background:#020617;border:1px solid #1e293b;border-radius:12px;padding:16px;margin-top:16px;max-height:500px;overflow-y:auto}
+.product-result h4{color:#c084fc;margin-top:0}
+.product-result pre{white-space:pre-wrap;word-break:break-word;font-family:inherit;color:#e2e8f0;font-size:13px;line-height:1.5}
+
+.lynk-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px}
+.lynk-item{background:#020617;border:1px solid #1e293b;border-radius:10px;padding:12px}
+
+.archive-box{background:#020617;border:1px solid #1e293b;border-radius:10px;padding:14px;margin-top:10px}
 </style>
 </head>
 <body>
 <main>
 
-<h1>🎬 Studio Animasi AI Pro</h1>
-<div class="sub">AI Storyboard · Mixed Motion Graphics · Cinematic Animation · AI Voice-over</div>
+<header>
+<div class="brand">
+<h1>⚡ AI DIGITAL BUSINESS FACTORY</h1>
+<div class="sub">Pabrik Otomasi Bisnis Digital, Pembuatan Produk, Toko Lynk.id, & AI Video Studio</div>
+</div>
+<div id="lynkStatusBadge" class="badge">Status Lynk.id: Belum Diperiksa</div>
+</header>
 
-<section class="card">
+<div class="nav-tabs">
+<button class="nav-btn active" onclick="switchTab('dashboard')">🏠 Dashboard Utama</button>
+<button class="nav-btn" onclick="switchTab('productFactory')">🏭 AI Product Factory</button>
+<button class="nav-btn" onclick="switchTab('lynkStore')">🛍 Lynk.id Store</button>
+<button class="nav-btn" onclick="switchTab('videoStudio')">🎬 AI Video Studio</button>
+<button class="nav-btn" onclick="switchTab('archive')">📦 Produk & Arsip</button>
+</div>
+
+<!-- 1. DASHBOARD UTAMA -->
+<section id="dashboard" class="tab-content active">
+<div class="grid-stats">
+<div class="stat-card">
+<h4>Total Produk Dibuat</h4>
+<div class="val" id="statProductsCount">0</div>
+</div>
+<div class="stat-card">
+<h4>Status Koneksi Lynk.id</h4>
+<div class="val" id="statLynkStatus" style="font-size:16px;color:#f59e0b">Belum Diperiksa</div>
+</div>
+<div class="stat-card">
+<h4>Sesi Video Aktif</h4>
+<div class="val" id="statVideoStatus">Siap</div>
+</div>
+</div>
+
+<div class="card">
+<h3>🚀 Akses Cepat & Menu Utama</h3>
+<p class="small">Selamat datang di pusat komando AI Digital Business Factory. Pilih modul di atas atau gunakan tombol cepat di bawah untuk mulai memproduksi aset digital Anda.</p>
+<div class="actions">
+<button onclick="switchTab('productFactory')">✨ Buat Produk Digital Baru</button>
+<button onclick="switchTab('videoStudio')" class="secondary">🎬 Masuk AI Video Studio</button>
+<button onclick="switchTab('lynkStore')" class="secondary">🛍 Periksa Toko Lynk.id</button>
+</div>
+</div>
+
+<div class="card">
+<h3>📊 Aktivitas Terbaru</h3>
+<div id="recentActivity" class="detail">Belum ada aktivitas baru pada sesi ini.</div>
+</div>
+</section>
+
+<!-- 2. AI PRODUCT FACTORY -->
+<section id="productFactory" class="tab-content">
+<div class="card">
+<h3>🏭 Formulir Produksi Produk Digital</h3>
+<p class="small">Hasilkan aset produk digital berkualitas tinggi secara otomatis menggunakan kecerdasan buatan.</p>
+
+<label>Topik produk</label>
+<input id="prodTopic" placeholder="Contoh: Strategi Sukses Jualan di TikTok Shop untuk Pemula">
+
+<label>Jenis produk</label>
+<select id="prodType">
+<option value="ebook">Ebook / Panduan Tertulis</option>
+<option value="prompt pack">Prompt Pack AI</option>
+<option value="template">Template Bisnis / Notion</option>
+<option value="video assets">Video Assets Script</option>
+<option value="printable">Printable Worksheet</option>
+</select>
+
+<label>Target pembeli</label>
+<input id="prodAudience" value="Pemula dan Pelaku UMKM">
+
+<label>Gaya bahasa</label>
+<input id="prodTone" value="Praktis dan mudah dipahami">
+
+<div class="actions">
+<button id="generateProductBtn">✨ Buat Produk Digital</button>
+</div>
+
+<div id="productStatus" class="small" style="margin-top:12px;"></div>
+
+<div id="productResultContainer" style="display:none;">
+<div class="product-result">
+<h4 id="resProductTitle"></h4>
+<div id="resProductContent" style="margin-top:10px;"></div>
+</div>
+<div class="actions">
+<button id="copyProductBtn" class="secondary">📋 Salin Hasil</button>
+<button id="downloadProductBtn" class="download-btn">⬇ Unduh Produk (TXT)</button>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 3. LYNK.ID STORE -->
+<section id="lynkStore" class="tab-content">
+<div class="card">
+<h3>🛍 Katalog Toko Lynk.id</h3>
+<p class="small">Kelola dan pantau produk digital Anda di Lynk.id. Tautan Toko Resmi: <a href="https://lynk.id/idrkosong" target="_blank" style="color:#38bdf8;text-decoration:underline;">https://lynk.id/idrkosong</a></p>
+
+<div class="actions">
+<button id="checkLynkBtn">🔄 Periksa Koneksi Lynk.id</button>
+</div>
+
+<div id="lynkErrorMsg" class="detail" style="color:#f87171;margin-top:10px;"></div>
+<div id="lynkSummary" class="detail" style="margin-top:10px;font-weight:bold;"></div>
+<div id="lynkProductsList" class="lynk-list"></div>
+
+<div class="card" style="margin-top:20px;background:#020617;border-color:#1e293b;">
+<h4 style="margin-top:0;color:#c084fc;">Sistem Persetujuan & Keamanan Toko</h4>
+<p class="small">Sesuai kebijakan keamanan, sistem tidak diperkenankan melakukan publikasi otomatis, transaksi, pembayaran, atau perubahan produk di Lynk.id tanpa persetujuan manual Anda. Semua tindakan yang berdampak pada toko harus menunggu konfirmasi pengguna.</p>
+</div>
+</div>
+</section>
+
+<!-- 4. AI VIDEO STUDIO -->
+<section id="videoStudio" class="tab-content">
+<div class="card">
 <h3>1. Buat Video Edukasi</h3>
 
 <label>Topik video</label>
@@ -86,7 +227,7 @@ video,audio{width:100%;margin-top:12px}
 
 <audio id="voicePlayer" controls hidden></audio>
 <div id="status">Masukkan topik untuk memulai.</div>
-</section>
+</div>
 
 <section class="card">
 <h3>2. Storyboard AI</h3>
@@ -120,11 +261,208 @@ video,audio{width:100%;margin-top:12px}
 <video id="result" controls playsinline hidden></video>
 <p class="small">Voice-over AI akan disatukan ke dalam hasil render jika berhasil dibuat.</p>
 </section>
+</section>
 
-<footer class="small">Studio Animasi AI Pro · Hybrid Auto · Mixed Visual</footer>
+<!-- 5. PRODUK DAN ARSIP -->
+<section id="archive" class="tab-content">
+<div class="card">
+<h3>📦 Arsip Produk Digital Sesi Berjalan</h3>
+<p class="small">Daftar produk digital yang telah dihasilkan selama sesi browser ini. Catatan: Penyimpanan bersifat sementara selama sesi berjalan.</p>
+<div id="archiveContainer">
+<div class="detail">Belum ada produk digital yang dibuat pada sesi ini.</div>
+</div>
+</div>
+</section>
+
+<footer class="small" style="text-align:center;margin-top:30px;border-top:1px solid #1e293b;padding-top:16px;">AI Digital Business Factory · Integrated Business & Creator Suite</footer>
 </main>
 
 <script>
+// Tab Switching
+function switchTab(tabId){
+ document.querySelectorAll('.tab-content').forEach(el=>el.classList.remove('active'));
+ document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('active'));
+ document.getElementById(tabId).classList.add('active');
+ event && event.target && event.target.classList.add('active');
+}
+
+// Session Archive Storage
+let sessionProducts = [];
+
+function addSessionArchive(title, type, data){
+ sessionProducts.unshift({title, type, data, time: new Date().toLocaleTimeString()});
+ updateArchiveView();
+ updateDashboardStats();
+}
+
+function updateArchiveView(){
+ const container = document.getElementById('archiveContainer');
+ if(!sessionProducts.length){
+  container.innerHTML = '<div class="detail">Belum ada produk digital yang dibuat pada sesi ini.</div>';
+  return;
+ }
+ container.innerHTML = '';
+ sessionProducts.forEach((item, idx)=>{
+  const box = document.createElement('div');
+  box.className = 'archive-box';
+  box.innerHTML = `<strong>${item.title}</strong> <span class="small">(${item.type} · ${item.time})</span>`;
+  
+  const pre = document.createElement('pre');
+  pre.style.maxHeight = '150px';
+  pre.style.overflowY = 'auto';
+  pre.style.marginTop = '8px';
+  pre.textContent = typeof item.data === 'string' ? item.data : JSON.stringify(item.data, null, 2);
+  
+  const act = document.createElement('div');
+  act.className = 'actions';
+  act.style.marginTop = '8px';
+  
+  const copyBtn = document.createElement('button');
+  copyBtn.className = 'secondary';
+  copyBtn.textContent = '📋 Salin';
+  copyBtn.onclick = ()=>navigator.clipboard.writeText(pre.textContent);
+  
+  const dlBtn = document.createElement('button');
+  dlBtn.className = 'download-btn';
+  dlBtn.textContent = '⬇ Unduh';
+  dlBtn.onclick = ()=>{
+   const blob = new Blob([pre.textContent], {type:'text/plain'});
+   const url = URL.createObjectURL(blob);
+   const a = document.createElement('a');
+   a.href = url;
+   a.download = `${item.title.toLowerCase().replace(/[^a-z0-9]/g, '-')}.txt`;
+   a.click();
+   URL.revokeObjectURL(url);
+  };
+  
+  act.append(copyBtn, dlBtn);
+  box.append(pre, act);
+  container.appendChild(box);
+ });
+}
+
+function updateDashboardStats(){
+ document.getElementById('statProductsCount').textContent = sessionProducts.length;
+ if(sessionProducts.length > 0){
+  document.getElementById('recentActivity.innerHTML') = `Berhasil membuat produk "${sessionProducts[0].title}" (${sessionProducts[0].type})`;
+  document.getElementById('recentActivity').textContent = `Membuat produk digital terbaru: ${sessionProducts[0].title} (${sessionProducts[0].time})`;
+ }
+}
+
+// AI Product Factory Integration
+document.getElementById('generateProductBtn').addEventListener('click', async ()=>{
+ const topic = document.getElementById('prodTopic').value.trim();
+ const productType = document.getElementById('prodType').value;
+ const audience = document.getElementById('prodAudience').value.trim();
+ const tone = document.getElementById('prodTone').value.trim();
+ const statusEl = document.getElementById('productStatus');
+ const resContainer = document.getElementById('productResultContainer');
+
+ if(!topic){
+  statusEl.textContent = 'Masukkan topik produk terlebih dahulu.';
+  return;
+}
+
+ statusEl.textContent = 'AI sedang memproses produksi produk digital...';
+ resContainer.style.display = 'none';
+
+ try{
+  const res = await fetch('/api/product-generate', {
+   method: 'POST',
+   headers: {'Content-Type':'application/json'},
+   body: JSON.stringify({topic, productType, audience, tone})
+  });
+  const data = await res.json();
+  if(!res.ok) throw new Error(data.error || 'Gagal membuat produk digital.');
+
+  const productData = data.product || data;
+  
+  document.getElementById('resProductTitle').textContent = productData.title || topic;
+  
+  let formattedText = '';
+  if(typeof productData === 'object'){
+   formattedText = Object.entries(productData).map(([k,v])=>`[${k.toUpperCase()}]\n${typeof v === 'object' ? JSON.stringify(v, null, 2) : v}`).join('\n\n');
+  } else {
+   formattedText = String(productData);
+  }
+
+  document.getElementById('resProductContent').textContent = formattedText;
+  resContainer.style.display = 'block';
+  statusEl.textContent = 'Produk digital berhasil dibuat!';
+
+  addSessionArchive(productData.title || topic, productType, formattedText);
+
+ }catch(e){
+  statusEl.textContent = 'Error: ' + e.message;
+ }
+});
+
+document.getElementById('copyProductBtn').addEventListener('click', ()=>{
+ const text = document.getElementById('resProductContent').textContent;
+ navigator.clipboard.writeText(text);
+ alert('Hasil produk berhasil disalin ke clipboard.');
+});
+
+document.getElementById('downloadProductBtn').addEventListener('click', ()=>{
+ const title = document.getElementById('resProductTitle').textContent || 'produk-digital';
+ const text = document.getElementById('resProductContent').textContent;
+ const blob = new Blob([text], {type:'text/plain'});
+ const url = URL.createObjectURL(blob);
+ const a = document.createElement('a');
+ a.href = url;
+ a.download = `${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}.txt`;
+ a.click();
+ URL.revokeObjectURL(url);
+});
+
+// Lynk.id Store Integration
+document.getElementById('checkLynkBtn').addEventListener('click', async ()=>{
+ const errEl = document.getElementById('lynkErrorMsg');
+ const sumEl = document.getElementById('lynkSummary');
+ const listEl = document.getElementById('lynkProductsList');
+ const badgeEl = document.getElementById('lynkStatusBadge');
+ const statLynk = document.getElementById('statLynkStatus');
+
+ errEl.textContent = '';
+ sumEl.textContent = 'Memeriksa koneksi ke Lynk.id...';
+ listEl.innerHTML = '';
+
+ try{
+  const res = await fetch('/api/lynk-products');
+  const data = await res.json();
+  if(!res.ok) throw new Error(data.error || 'Gagal memuat produk Lynk.id');
+
+  const products = Array.isArray(data) ? data : (data.products || data.data || []);
+  sumEl.textContent = `Koneksi Berhasil! Ditemukan ${products.length} produk di Lynk.id.`;
+  badgeEl.textContent = 'Status Lynk.id: Terhubung';
+  badgeEl.style.color = '#34d399';
+  statLynk.textContent = 'Terhubung';
+  statLynk.style.color = '#34d399';
+
+  if(!products.length){
+   listEl.innerHTML = '<div class="detail">Tidak ada produk ditemukan di toko ini.</div>';
+   return;
+  }
+
+  products.forEach(p=>{
+   const item = document.createElement('div');
+   item.className = 'lynk-item';
+   item.innerHTML = `<strong>${p.name || p.title || 'Produk'}</strong><div class="small">${p.price ? 'Rp ' + p.price : ''}</div>`;
+   listEl.appendChild(item);
+  });
+
+ }catch(e){
+  errEl.textContent = 'Gagal terhubung ke Lynk.id: ' + e.message;
+  sumEl.textContent = '';
+  badgeEl.textContent = 'Status Lynk.id: Gagal';
+  badgeEl.style.color = '#f87171';
+  statLynk.textContent = 'Gagal Koneksi';
+  statLynk.style.color = '#f87171';
+ }
+});
+
+
+// AI Video Studio Logic (Maintained fully)
 (()=>{
 "use strict";
 
@@ -207,7 +545,6 @@ function updateBadge(){
 
 function themeOf(text){
  const t=(text||"").toLowerCase();
-
  if(/bulan|planet|bumi|matahari|galaksi|astronot|angkasa|roket|bintang|mars|saturnus/.test(t))return "space";
  if(/laut|samudra|ikan|paus|air|ombak|kapal|sungai|hiu/.test(t))return "ocean";
  if(/gunung|vulkan|lava|magma|hutan|pohon|cuaca|hujan|awan|gempa|badai/.test(t))return "nature";
@@ -415,7 +752,6 @@ function drawGenericObject(x,y,s,t,theme){
 
 function drawNamedObject(name,x,y,s,t,theme){
  const n=(name||"").toLowerCase();
-
  if(/bumi|earth/.test(n))return drawEarth(x,y,s,t);
  if(/bulan|moon/.test(n))return drawMoon(x,y,s,t);
  if(/matahari|sun/.test(n))return drawSun(x,y,s,t);
@@ -461,18 +797,15 @@ function drawActor(x,y,s,t,index,scene){
  ctx.fillStyle="#00000055";
  ctx.beginPath();ctx.ellipse(0,s*.9,s*.38,s*.08,0,0,Math.PI*2);ctx.fill();
 
- // Legs
  ctx.strokeStyle="#dbeafe";ctx.lineWidth=s*.13;ctx.lineCap="round";
  ctx.beginPath();ctx.moveTo(-s*.12,s*.35);
  ctx.lineTo(-s*.17+step,s*.75);ctx.stroke();
  ctx.beginPath();ctx.moveTo(s*.12,s*.35);
  ctx.lineTo(s*.17-step,s*.75);ctx.stroke();
 
- // Body
  ctx.fillStyle=shirt;
  roundRect(-s*.28,-s*.05,s*.56,s*.55,s*.13);ctx.fill();
 
- // Arms
  ctx.strokeStyle=shirt;ctx.lineWidth=s*.13;
  ctx.beginPath();
  ctx.moveTo(-s*.23,0);
@@ -489,23 +822,19 @@ function drawActor(x,y,s,t,index,scene){
  }
  ctx.stroke();
 
- // Head
  ctx.fillStyle=skin;
  ctx.beginPath();ctx.arc(0,-s*.27,s*.27,0,Math.PI*2);ctx.fill();
 
- // Hair
  ctx.fillStyle=index%2?"#3b241b":"#172554";
  ctx.beginPath();ctx.arc(0,-s*.32,s*.275,Math.PI,Math.PI*2);ctx.fill();
  ctx.fillRect(-s*.27,-s*.35,s*.54,s*.09);
 
- // Eyes
  ctx.fillStyle="#111827";
  ctx.beginPath();
  ctx.arc(-s*.09,-s*.27,s*.025,0,Math.PI*2);
  ctx.arc(s*.09,-s*.27,s*.025,0,Math.PI*2);
  ctx.fill();
 
- // Expression
  ctx.strokeStyle="#7c2d12";ctx.lineWidth=s*.025;
  ctx.beginPath();
 
@@ -658,7 +987,6 @@ function draw(time){
  const local=active.local;
  const progress=local/Math.max(.1,active.timing.length);
 
- // Camera movement
  const camera=(scene.camera||"").toLowerCase();
  const zoom=/zoom|dolly|close/.test(camera)
   ?1+ease(local/active.timing.length)*.10
@@ -672,17 +1000,14 @@ function draw(time){
  ctx.scale(zoom,zoom);
  ctx.translate(-w/2,-h*.34);
 
- // Scene objects
  drawObjects(scene,t,theme,w,h);
 
- // Characters
  const actorSize=Math.min(w,h)*.105;
  const actorY=portrait?h*.36:h*.42;
 
  drawActor(w*.19,actorY,actorSize,t,0,scene);
  drawActor(w*.39,actorY+actorSize*.05,actorSize*.83,t,1,scene);
 
- // Cinematic accents
  for(let n=0;n<6;n++){
   const px=w*(.52+n*.065);
   const py=h*(.12+Math.sin(t*1.7+n)*.035);
@@ -694,33 +1019,28 @@ function draw(time){
 
  ctx.restore();
 
- // Heading
  ctx.fillStyle="#fff";
  ctx.textAlign="left";
  ctx.textBaseline="middle";
  ctx.font="bold "+Math.max(15,Math.round(Math.min(w,h)*.025))+"px Arial";
  ctx.fillText("ADEGAN "+(i+1)+" / "+scenes.length,w*.06,h*.065);
 
- // Actor name
  ctx.fillStyle=palette.a;
  ctx.font="bold "+Math.max(12,Math.round(Math.min(w,h)*.018))+"px Arial";
  ctx.fillText(String(scene.actor||"").toUpperCase().slice(0,55),w*.06,h*.105);
 
- // Scene mood
  ctx.fillStyle="#ffffffbb";
  ctx.font=Math.max(12,Math.round(Math.min(w,h)*.016))+"px Arial";
  ctx.fillText(String(scene.mood||"").slice(0,45),w*.06,h*.145);
 
  drawTextCard(scene,i,scenes.length,w,h,palette.a,local);
 
- // Transition to next scene
  if(progress>.86&&i<scenes.length-1){
   const alpha=smooth((progress-.86)/.14)*.75;
   ctx.fillStyle="rgba(3,5,20,"+alpha+")";
   ctx.fillRect(0,0,w,h);
  }
 
- // Progress
  ctx.fillStyle="#ffffff33";
  ctx.fillRect(0,h-8,w,8);
  ctx.fillStyle=palette.a;
@@ -730,7 +1050,6 @@ function draw(time){
 function renderCharacters(){
  const root=$("characterInfo");
  root.innerHTML="";
-
  if(!characterBible.length)return;
 
  const title=document.createElement("strong");
@@ -875,7 +1194,6 @@ async function generate(){
 
 function ensureScenes(){
  if(scenes.length)return;
-
  const topic=$("idea").value.trim()||"Topik edukasi";
  scenes=localScenes(topic);
  $("videoTitle").textContent=topic;
@@ -884,7 +1202,6 @@ function ensureScenes(){
 
 async function generateVoice(){
  ensureScenes();
-
  const text=scenes.map(s=>s.text).join(" ");
  if(!text){status("Naskah kosong.");return false}
 
@@ -939,23 +1256,19 @@ async function generateVoice(){
 function stop(){
  playing=false;
  cancelAnimationFrame(raf);
-
  if(audioCtx){
   activeNodes.forEach(n=>{try{n.stop()}catch(e){}});
   activeNodes=[];
  }
-
  try{
   if("speechSynthesis"in window)speechSynthesis.cancel();
  }catch(e){}
-
  draw(0);
 }
 
 async function play(){
  ensureScenes();
  stop();
-
  playing=true;
  started=performance.now();
 
@@ -976,15 +1289,12 @@ async function play(){
 
 function animate(){
  if(!playing)return;
-
  const t=(performance.now()-started)/1000;
-
  if(t>=getDuration()){
   playing=false;
   draw(getDuration());
   return;
  }
-
  draw(t);
  raf=requestAnimationFrame(animate);
 }
@@ -992,20 +1302,16 @@ function animate(){
 async function makeAudioStream(){
  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
  await audioCtx.resume();
-
  const dest=audioCtx.createMediaStreamDestination();
 
  if(voiceAudioBuffer){
   const src=audioCtx.createBufferSource();
   src.buffer=voiceAudioBuffer;
-
   const gain=audioCtx.createGain();
   gain.gain.value=1;
-
   src.connect(gain);
   gain.connect(dest);
   src.start();
-
   activeNodes.push(src);
  }
 
@@ -1017,15 +1323,12 @@ async function makeAudioStream(){
   [130.81,164.81,196].forEach((f,i)=>{
    const osc=audioCtx.createOscillator();
    const gain=audioCtx.createGain();
-
    osc.type="sine";
    osc.frequency.value=f;
    gain.gain.value=i===0?.5:.2;
-
    osc.connect(gain);
    gain.connect(master);
    osc.start();
-
    activeNodes.push(osc);
   });
  }
@@ -1035,14 +1338,12 @@ async function makeAudioStream(){
 
 async function record(){
  ensureScenes();
-
  if(!window.MediaRecorder||!canvas.captureStream){
   status("Browser tidak mendukung render video.");
   return;
  }
 
  clearResult();
-
  $("record").disabled=true;
  $("autoRender").disabled=true;
  $("play").disabled=true;
@@ -1071,75 +1372,46 @@ async function record(){
   ];
 
   const mime=types.find(t=>MediaRecorder.isTypeSupported(t))||"";
-
-  recorder=new MediaRecorder(
-   stream,
-   mime?{mimeType:mime,videoBitsPerSecond:5000000}:{}
-  );
-
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5000000}:{});
   const chunks=[];
 
-  recorder.ondataavailable=e=>{
-   if(e.data?.size)chunks.push(e.data);
-  };
-
-  const done=new Promise(resolve=>{
-   recorder.onstop=resolve;
-  });
+  recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+  const done=new Promise(resolve=>{recorder.onstop=resolve;});
 
   recorder.start(250);
-
   const start=performance.now();
 
   await new Promise(resolve=>{
    function frame(){
     const elapsed=(performance.now()-start)/1000;
-
     draw(Math.min(elapsed,total));
-
-    status("Render "+Math.min(100,
-     Math.round(elapsed/total*100))+"%");
-
-    if(elapsed>=total){
-     resolve();
-     return;
-    }
-
+    status("Render "+Math.min(100,Math.round(elapsed/total*100))+"%");
+    if(elapsed>=total){resolve();return;}
     requestAnimationFrame(frame);
    }
-
    frame();
   });
 
   recorder.stop();
   await done;
 
-  blob=new Blob(chunks,{
-   type:recorder.mimeType||mime||"video/webm"
-  });
-
+  blob=new Blob(chunks,{type:recorder.mimeType||mime||"video/webm"});
   if(!blob.size)throw new Error("File hasil render kosong.");
 
   videoUrl=URL.createObjectURL(blob);
-
   $("result").src=videoUrl;
   $("result").hidden=false;
   $("result").load();
 
   $("downloadVideo").disabled=false;
   $("shareVideo").disabled=false;
-
   status("Render selesai! Video siap diputar dan disimpan.");
 
  }catch(e){
-  if(recorder&&recorder.state!=="inactive"){
-   try{recorder.stop()}catch(err){}
-  }
+  if(recorder&&recorder.state!=="inactive"){try{recorder.stop()}catch(err){}}
   status("Render gagal: "+e.message);
-
  }finally{
   if(stream)stream.getTracks().forEach(t=>t.stop());
-
   $("record").disabled=false;
   $("autoRender").disabled=false;
   $("play").disabled=false;
@@ -1147,11 +1419,9 @@ async function record(){
   if(audioCtx){
    activeNodes.forEach(n=>{try{n.stop()}catch(e){}});
    activeNodes=[];
-
    try{await audioCtx.close()}catch(e){}
    audioCtx=null;
   }
-
   draw(0);
  }
 }
@@ -1163,11 +1433,9 @@ function filename(){
 
 function download(){
  if(!blob)return;
-
  const a=document.createElement("a");
  a.href=videoUrl;
  a.download=filename();
-
  document.body.appendChild(a);
  a.click();
  a.remove();
@@ -1175,41 +1443,28 @@ function download(){
 
 async function share(){
  if(!blob)return;
-
  const file=new File([blob],filename(),{type:blob.type});
-
  if(navigator.canShare?.({files:[file]})){
   try{
-   await navigator.share({
-    files:[file],
-    title:"Video Animasi AI"
-   });
+   await navigator.share({files:[file],title:"Video Animasi AI"});
    return;
   }catch(e){
    if(e.name==="AbortError")return;
   }
  }
-
  download();
 }
 
 async function autoRender(){
  const topic=$("idea").value.trim();
-
- if(topic&&(
-  topic!==lastTopic||
-  $("style").value!==lastStyle||
-  !scenes.length
- )){
+ if(topic&&(topic!==lastTopic||$("style").value!==lastStyle||!scenes.length)){
   const ok=await generate();
   if(!ok)return;
  }
-
  if(!voiceAudioBuffer){
   const ok=await generateVoice();
   if(!ok)return;
  }
-
  await record();
 }
 
@@ -1217,17 +1472,14 @@ function newProject(){
  stop();
  clearVoice();
  clearResult();
-
  scenes=[];
  characterBible=[];
  lastTopic="";
  lastStyle="";
-
  $("idea").value="";
  $("videoTitle").textContent="";
  $("characterInfo").innerHTML="";
  $("storyboard").innerHTML="";
-
  draw(0);
  status("Proyek baru siap.");
 }
@@ -1242,26 +1494,14 @@ $("record").addEventListener("click",record);
 $("downloadVideo").addEventListener("click",download);
 $("shareVideo").addEventListener("click",share);
 
-$("ratio").addEventListener("change",()=>{
- clearResult();
- dimensions();
-});
-
-$("duration").addEventListener("change",()=>{
- clearResult();
- updateBadge();
-});
-
+$("ratio").addEventListener("change",()=>{clearResult();dimensions();});
+$("duration").addEventListener("change",()=>{clearResult();updateBadge();});
 $("idea").addEventListener("input",()=>{
- if($("idea").value.trim()!==lastTopic){
-  clearResult();
-  clearVoice();
- }
+ if($("idea").value.trim()!==lastTopic){clearResult();clearVoice();}
 });
 
 dimensions();
 status("Studio Animasi AI Pro siap digunakan.");
-
 })();
 </script>
 </body>
