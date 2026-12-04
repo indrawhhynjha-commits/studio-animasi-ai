@@ -10,6 +10,49 @@ function send(res, status, data) {
   return res.status(status).json(data);
 }
 
+function extractOutput(result) {
+  if (typeof result.output_text === "string" && result.output_text.trim()) {
+    return result.output_text.trim();
+  }
+
+  const parts = [];
+
+  for (const item of result.output || []) {
+    if (item.type !== "message") continue;
+
+    for (const content of item.content || []) {
+      if (content.type === "output_text" && content.text) {
+        parts.push(content.text);
+      }
+    }
+  }
+
+  return parts.join("\n").trim();
+}
+
+function parseProduct(raw) {
+  let text = raw.trim();
+
+  text = text
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  try {
+    return JSON.parse(text);
+  } catch (_) {
+    const first = text.indexOf("{");
+    const last = text.lastIndexOf("}");
+
+    if (first !== -1 && last > first) {
+      return JSON.parse(text.slice(first, last + 1));
+    }
+
+    throw new Error("Respons tidak mengandung objek JSON lengkap.");
+  }
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
     return send(res, 405, {
@@ -67,16 +110,16 @@ TARGET PEMBELI: ${audience}
 GAYA BAHASA: ${tone}
 
 ATURAN:
-- Buat produk yang berguna dan layak dikembangkan untuk dijual.
-- Jangan menyalin karya atau produk milik orang lain.
+- Buat produk yang berguna dan layak dijual.
+- Jangan menyalin karya orang lain.
 - Jangan menjamin hasil atau penghasilan.
-- Isi harus spesifik, terstruktur, praktis, dan tidak berulang.
+- Isi harus spesifik, lengkap, praktis, dan tidak berulang.
 - Gunakan contoh relevan dengan pasar Indonesia.
 - Jangan mengarang sumber, data, atau statistik.
 - Sesuaikan isi dengan jenis produk yang dipilih.
-- Berikan isi yang substantif, bukan hanya kerangka kosong.
+- Isi setiap bagian dengan konten substantif.
 
-Keluarkan JSON valid dengan struktur berikut:
+Keluarkan hanya satu objek JSON dengan struktur berikut:
 
 {
   "productTitle": "Judul produk",
@@ -110,63 +153,75 @@ Keluarkan JSON valid dengan struktur berikut:
   "qualityChecklist": ["Poin pemeriksaan kualitas"]
 }
 
-Pastikan JSON valid tanpa Markdown atau komentar di luar JSON.
+Jangan gunakan Markdown, code fence, atau teks di luar JSON.
 `;
 
   try {
-    const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${apiKey}`
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        input: prompt,
-        text: {
-          format: {
-            type: "json_object"
-          }
+    const response = await fetch(
+      "https://api.openai.com/v1/responses",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`
         },
-        max_output_tokens: 8192
-      })
-    });
+        body: JSON.stringify({
+          model: MODEL,
+          input: prompt,
+          text: {
+            format: {
+              type: "json_object"
+            }
+          },
+          max_output_tokens: 12000
+        })
+      }
+    );
 
     const result = await response.json();
 
     if (!response.ok) {
       return send(res, response.status, {
         success: false,
-        message:
-          result?.error?.message ||
+        message: result?.error?.message ||
           "OpenAI gagal membuat produk digital."
       });
     }
 
-    const generatedText =
-      result.output_text ||
-      result.output
-        ?.flatMap(item => item.content || [])
-        .filter(item => item.type === "output_text")
-        .map(item => item.text)
-        .join("")
-        .trim();
+    if (result.status === "incomplete") {
+      return send(res, 502, {
+        success: false,
+        message: "Respons OpenAI terpotong. Coba gunakan topik yang lebih singkat."
+      });
+    }
+
+    const generatedText = extractOutput(result);
 
     if (!generatedText) {
       return send(res, 502, {
         success: false,
-        message: "OpenAI tidak menghasilkan konten."
+        message: "OpenAI tidak menghasilkan teks.",
+        detail: result.incomplete_details?.reason || result.status || "Output kosong"
       });
     }
 
     let product;
 
     try {
-      product = JSON.parse(generatedText);
-    } catch {
+      product = parseProduct(generatedText);
+    } catch (error) {
       return send(res, 502, {
         success: false,
-        message: "Hasil OpenAI bukan JSON yang valid."
+        message: "OpenAI memberikan format yang belum bisa dibaca sebagai JSON.",
+        detail: error.message,
+        preview: generatedText.slice(0, 500)
+      });
+    }
+
+    if (!product.productTitle) {
+      return send(res, 502, {
+        success: false,
+        message: "Hasil AI tidak memiliki judul produk."
       });
     }
 
